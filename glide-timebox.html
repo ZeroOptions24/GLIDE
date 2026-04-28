@@ -1,0 +1,3286 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GLIDE Timebox</title>
+<style>
+  :root {
+    --bg: #f4faf6; --paper: #ffffff; --ink: #1f2d24; --ink-soft: #5a6b62;
+    --line: #dfeae3; --line-strong: #b8cdc1; --accent: #4ea888;
+    --hover: #ebf5ef; --shadow: 0 1px 3px rgba(0,0,0,0.04), 0 8px 24px rgba(30,80,55,0.08);
+    --success: #4ea888; --warn: #c89f5c; --error: #d97a7a; --overdue: #c94747;
+    --inbox: #2e7d5b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: 'Helvetica Neue', Arial, sans-serif; min-height: 100vh; padding: 20px 14px; -webkit-font-smoothing: antialiased; }
+  .app { max-width: 1400px; margin: 0 auto; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; margin-bottom: 14px; background: var(--paper); border-radius: 10px; box-shadow: var(--shadow); flex-wrap: wrap; gap: 10px; }
+  .topbar h1 { font-size: 19px; font-weight: 500; letter-spacing: 0.5px; }
+  .topbar h1 span { color: var(--accent); font-weight: 700; }
+  .topbar-right { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .date-input, .icon-btn { border: 1px solid var(--line); background: var(--paper); padding: 6px 11px; border-radius: 6px; font-size: 14px; color: var(--ink-soft); font-family: inherit; cursor: pointer; transition: all 0.15s; }
+  .date-input { background: var(--bg); color: var(--ink); cursor: text; }
+  .icon-btn:hover { background: var(--hover); color: var(--ink); }
+  .mode-toggle { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .mode-btn { border: none; border-radius: 0; background: var(--paper); color: var(--ink-soft); padding: 6px 12px; font-size: 14px; font-family: inherit; cursor: pointer; transition: all 0.15s; }
+  .mode-btn:hover { background: var(--hover); color: var(--ink); }
+  .mode-btn.active { background: var(--accent); color: white; }
+  .ritual-btn {
+    border: 1px solid var(--line); background: var(--paper);
+    padding: 6px 11px; border-radius: 6px; font-size: 14px;
+    color: var(--ink-soft); font-family: inherit; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .ritual-btn:hover { background: var(--hover); color: var(--ink); }
+  .ritual-btn.morning.completed { background: rgba(200,159,92,0.15); border-color: var(--warn); color: var(--warn); }
+  .ritual-btn.evening.completed { background: rgba(91,140,168,0.15); border-color: var(--drive, #5b8ca8); color: #5b8ca8; }
+  .sync-btn { background: var(--accent); color: white; border: 1px solid var(--accent); padding: 6px 13px; border-radius: 6px; font-size: 14px; font-family: inherit; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .sync-btn:hover { background: #3d8a6e; }
+  .sync-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .sync-btn.syncing .sync-icon { animation: spin 1s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .sync-status { font-size: 13px; color: var(--ink-soft); margin-right: 4px; white-space: nowrap; }
+  .sync-status.success { color: var(--success); }
+  .sync-status.error { color: var(--error); }
+
+  .paper { background: var(--paper); border-radius: 10px; box-shadow: var(--shadow); padding: 24px; min-height: 1000px; }
+
+  .paper-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid var(--ink); padding-bottom: 12px; margin-bottom: 14px; gap: 20px; flex-wrap: wrap; }
+  .title-block h2 { font-size: 30px; font-weight: 300; letter-spacing: -0.5px; line-height: 1; }
+  .title-block .subtitle { font-size: 13px; color: var(--ink-soft); letter-spacing: 2px; text-transform: uppercase; margin-top: 6px; }
+  .glide-bar { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+  .glide-pill { font-size: 11px; padding: 2px 7px; border-radius: 10px; font-weight: 600; letter-spacing: 0.5px; color: white; }
+  .mit-block { text-align: right; max-width: 320px; flex: 1; min-width: 240px; }
+  .mit-label { font-size: 11px; letter-spacing: 2px; color: var(--ink-soft); text-transform: uppercase; margin-bottom: 4px; }
+  .mit-input { width: 100%; border: none; border-bottom: 1px solid var(--line-strong); padding: 4px 0; font-family: inherit; font-size: 16px; color: var(--ink); text-align: right; background: transparent; outline: none; }
+  .mit-input:focus { border-bottom-color: var(--accent); }
+  .date-display { font-size: 12px; color: #999; margin-top: 6px; text-transform: uppercase; letter-spacing: 1.5px; }
+
+  /* === LAYOUTS === */
+  .work-area { display: grid; gap: 16px; }
+  .work-area.sort-mode {
+    display: flex;
+    grid-template-columns: none;
+    gap: 14px;
+    align-items: stretch;
+  }
+  .work-area.sort-mode > .col.col-inbox {
+    flex: 1;
+    min-width: 0;
+  }
+  .work-area.sort-mode .sort-targets {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .work-area.sort-mode .sort-targets-row {
+    display: flex;
+    gap: 12px;
+  }
+  .work-area.sort-mode .sort-targets-row > .col {
+    flex: 1;
+    min-width: 0;
+  }
+  .work-area.plan-mode {
+    display: flex;
+    grid-template-columns: none;
+    gap: 14px;
+    align-items: flex-start;
+  }
+  .work-area.plan-mode .plan-lists {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+  }
+  .work-area.plan-mode .plan-lists-row {
+    display: flex;
+    gap: 12px;
+  }
+  .work-area.plan-mode .plan-lists-row > .col {
+    flex: 1;
+    min-width: 0;
+  }
+  .work-area.plan-mode .timeline-col {
+    flex: 1;
+    min-width: 0;
+    position: sticky;
+    top: 14px;
+    max-height: calc(100vh - 28px);
+    overflow-y: auto;
+    align-self: flex-start;
+  }
+  @media (max-width: 1100px) {
+    .work-area.plan-mode { flex-direction: column; }
+  }
+  @media (max-width: 1200px) {
+    .work-area.sort-mode { flex-direction: column; }
+  }
+
+  /* === COLUMN === */
+  .col {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 10px;
+    min-height: 400px;
+    border: 2px solid transparent;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .col.drop-target { border-color: var(--accent); background: rgba(139,115,85,0.05); }
+  .col-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .col-title {
+    font-size: 13px; letter-spacing: 2px; font-weight: 700; color: var(--ink);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .col-title.inbox { color: var(--ink); }
+  .col-count {
+    background: white; color: var(--ink-soft);
+    font-size: 12px; font-weight: 600;
+    padding: 1px 6px; border-radius: 8px;
+    border: 1px solid var(--line);
+  }
+  .col-count.alert { background: var(--overdue); color: white; border-color: var(--overdue); }
+  .col-hint { font-size: 11px; color: var(--ink-soft); text-align: center; letter-spacing: 0.5px; margin-bottom: 8px; text-transform: uppercase; padding: 0 4px; }
+  .task-list { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+
+  /* Done section (collapsible footer) */
+  .col-done-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 8px;
+    margin-top: 10px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--success);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .col-done-toggle:hover { background: var(--hover); }
+  .col-done-toggle .arrow { font-size: 11px; transition: transform 0.2s; }
+  .col-done-toggle.open .arrow { transform: rotate(180deg); }
+  .col-done-list { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+
+  /* Type filter */
+  .type-filter { display: flex; gap: 3px; margin-bottom: 8px; flex-wrap: wrap; justify-content: center; }
+  .type-chip { background: white; border: 1px solid var(--line); color: var(--ink-soft); padding: 2px 7px; border-radius: 11px; font-size: 12px; cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 3px; font-family: inherit; }
+  .type-chip:hover { background: var(--hover); }
+  .type-chip.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .type-chip .count { font-size: 11px; opacity: 0.85; font-weight: 600; }
+
+  /* Task item */
+  .task-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 7px; border-radius: 5px;
+    background: white; border: 1px solid var(--line);
+    transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    position: relative;
+  }
+  .task-item:hover { background: var(--hover); border-color: var(--line-strong); box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+  .task-item.dragging { opacity: 0.4; }
+  .task-item.scheduled { opacity: 0.7; background: rgba(139,115,85,0.06); }
+  .task-item.scheduled .task-text { color: var(--ink-soft); }
+  .task-item.scheduled .scheduled-pin {
+    color: var(--accent);
+    font-size: 13px;
+    margin-right: 2px;
+    opacity: 0.85;
+  }
+  .task-item.done { opacity: 0.7; background: var(--bg); }
+  .task-item.done .task-text { text-decoration: line-through; color: var(--ink-soft); }
+  .task-item[draggable="true"] { cursor: grab; }
+  .task-item[draggable="true"]:active { cursor: grabbing; }
+  .task-item.from-external { border-left: 3px solid var(--accent); padding-left: 4px; }
+  .task-item.urgency-overdue {
+    border-left-color: var(--overdue);
+    background: rgba(201,71,71,0.05);
+    border-color: rgba(201,71,71,0.25);
+  }
+  .task-item.urgency-overdue:hover { background: rgba(201,71,71,0.1); }
+  .task-item.hidden { display: none; }
+  .task-checkbox {
+    width: 14px; height: 14px;
+    border: 1.5px solid var(--line-strong); border-radius: 3px;
+    cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; color: var(--accent); background: white;
+  }
+  .task-checkbox.checked { background: var(--accent); border-color: var(--accent); color: white; }
+  .task-color {
+    width: 8px; height: 18px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .task-color:hover {
+    transform: scaleX(1.5);
+    box-shadow: 0 0 0 2px rgba(0,0,0,0.1);
+  }
+  .task-color::after {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .task-text {
+    flex: 1; border: none; background: transparent;
+    font-family: inherit; font-size: 14px; color: var(--ink); outline: none;
+    border-bottom: 1px dashed transparent; padding: 1px 0; min-width: 0;
+  }
+  .task-text:focus { border-bottom-color: var(--line-strong); }
+  .task-type-icon { font-size: 14px; flex-shrink: 0; width: 16px; text-align: center; }
+  .task-meta {
+    font-size: 11px; color: var(--ink-soft); flex-shrink: 0;
+    padding: 1px 5px; border-radius: 3px; background: var(--bg); white-space: nowrap;
+  }
+  .task-meta.overdue { background: var(--overdue); color: white; font-weight: 600; }
+  .task-meta.today { background: var(--warn); color: white; font-weight: 600; }
+  .task-meta.completed { background: var(--success); color: white; font-weight: 600; }
+  .task-delete {
+    opacity: 0; background: none; border: none; color: var(--ink-soft);
+    cursor: pointer; font-size: 16px; padding: 1px 3px; line-height: 1;
+  }
+  .task-item:hover .task-delete { opacity: 1; }
+  .add-task-btn {
+    background: none; border: 1px dashed var(--line-strong); border-radius: 5px;
+    padding: 5px; color: var(--ink-soft);
+    font-family: inherit; font-size: 13px; cursor: pointer; transition: all 0.15s;
+    margin-top: 4px;
+  }
+  .add-task-btn:hover { background: white; color: var(--ink); border-color: var(--accent); }
+
+  /* === TIMELINE (Plan-Modus) === */
+  .timeline-col { display: flex; flex-direction: column; }
+  .timeline-header { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); gap: 10px; flex-wrap: wrap; }
+  .timeline-header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .timeline-title { font-size: 13px; letter-spacing: 2px; font-weight: 700; }
+  .timeline-export-btn {
+    background: var(--accent); color: white;
+    border: 1px solid var(--accent);
+    padding: 6px 14px; border-radius: 6px;
+    font-size: 14px; font-family: inherit;
+    cursor: pointer; transition: all 0.15s;
+    font-weight: 500;
+  }
+  .timeline-export-btn:hover { background: #3d8a6e; }
+  .timeline-export-btn:disabled {
+    opacity: 0.6; cursor: wait;
+  }
+  .timeline-export-status {
+    font-size: 13px;
+    color: var(--ink-soft);
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: var(--bg);
+    white-space: nowrap;
+  }
+  .timeline-export-status.synced {
+    color: var(--success);
+    background: rgba(123,160,135,0.1);
+  }
+  .timeline-export-status.pending {
+    color: var(--warn);
+    background: rgba(200,159,92,0.12);
+    font-weight: 500;
+  }
+  .timeline-export-status.neutral {
+    color: var(--ink-soft);
+    font-style: italic;
+  }
+  .timeline { position: relative; border-left: 1px solid var(--line); margin-left: 50px; flex: 1; }
+  .hour-row { position: relative; border-bottom: 1px solid var(--line); }
+  .hour-row.half { border-bottom: 1px dashed var(--line); }
+  .hour-label {
+    position: absolute; left: -50px; top: -8px; width: 44px;
+    font-size: 12px; color: var(--ink-soft); text-align: right; letter-spacing: 0.5px;
+  }
+  .hour-label.minor { color: #c0bba8; font-size: 11px; }
+  .now-line { position: absolute; left: -8px; right: 0; height: 2px; background: #d97a7a; z-index: 5; pointer-events: none; }
+  .now-line::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #d97a7a; }
+  .time-block {
+    position: absolute; left: 4px; right: 12px; border-radius: 6px;
+    padding: 4px 9px; font-size: 14px; color: white; font-weight: 500;
+    cursor: grab; z-index: 3; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    overflow: hidden; user-select: none; transition: box-shadow 0.15s;
+  }
+  .time-block:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+  .time-block.dragging { opacity: 0.5; }
+  .time-block:active { cursor: grabbing; }
+  .time-block.locked { cursor: not-allowed; border: 2px solid rgba(255,255,255,0.3); }
+  .time-block.outlook-block {
+    background: repeating-linear-gradient(45deg, #6b6b6b, #6b6b6b 6px, #5e5e5e 6px, #5e5e5e 12px);
+    color: white;
+    border: 2px solid #4a4a4a;
+    cursor: not-allowed;
+    opacity: 0.92;
+  }
+  .time-block.outlook-block:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.25); }
+  .time-block.collision {
+    box-shadow: 0 0 0 2px #c84747, 0 2px 8px rgba(200,71,71,0.4) !important;
+    animation: collisionPulse 1.5s ease-in-out infinite;
+  }
+  @keyframes collisionPulse {
+    0%, 100% { box-shadow: 0 0 0 2px #c84747, 0 2px 8px rgba(200,71,71,0.4) !important; }
+    50% { box-shadow: 0 0 0 3px #e25555, 0 2px 14px rgba(200,71,71,0.7) !important; }
+  }
+  .time-block.batch-target { box-shadow: 0 0 0 3px rgba(255,255,255,0.6), 0 0 0 5px var(--accent); }
+  .time-block.batch-reject { box-shadow: 0 0 0 3px rgba(255,255,255,0.4), 0 0 0 5px var(--overdue); }
+  .block-head {
+    display: flex; align-items: center; gap: 6px;
+    line-height: 1.2;
+    min-width: 0;
+  }
+  .block-type-icon { font-size: 16px; opacity: 0.95; line-height: 1; flex-shrink: 0; }
+  .block-title {
+    font-size: 14px; font-weight: 600; line-height: 1.2;
+    flex: 1; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .block-source { font-size: 11px; opacity: 0.75; margin-top: 2px; font-style: italic; }
+  .block-count { font-size: 11px; opacity: 0.85; background: rgba(255,255,255,0.18); padding: 1px 6px; border-radius: 8px; flex-shrink: 0; font-weight: 500; }
+  /* Bei mehrzeiligen (großen) Blöcken Titel umbrechen erlauben */
+  .time-block.multiline .block-title { white-space: normal; overflow: visible; text-overflow: clip; }
+  .block-items { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.15); display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+  .block-sub { display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.3; padding: 1px 0; }
+  .block-sub.done { opacity: 0.5; }
+  .block-sub.done .block-sub-text { text-decoration: line-through; }
+  .block-sub-check { width: 11px; height: 11px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.6); background: rgba(255,255,255,0.1); flex-shrink: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 1; }
+  .block-sub-check.checked { background: rgba(255,255,255,0.85); color: var(--accent); }
+  .block-sub-text { flex: 1; word-break: break-word; }
+  .block-sub-remove { opacity: 0; background: none; border: none; color: white; cursor: pointer; font-size: 13px; line-height: 1; padding: 0 2px; flex-shrink: 0; }
+  .block-sub:hover .block-sub-remove { opacity: 0.7; }
+  .resize-handle { position: absolute; bottom: 0; left: 0; right: 0; height: 6px; cursor: ns-resize; background: rgba(255,255,255,0.15); }
+  .resize-handle:hover { background: rgba(255,255,255,0.4); }
+  .block-delete { position: absolute; top: 2px; right: 4px; background: rgba(255,255,255,0.2); border: none; color: white; width: 18px; height: 18px; border-radius: 3px; cursor: pointer; font-size: 14px; display: none; line-height: 1; }
+  .time-block:hover .block-delete { display: block; }
+  .block-color-btn {
+    position: absolute; top: 2px; right: 26px;
+    background: rgba(255,255,255,0.2); border: none;
+    width: 18px; height: 18px; border-radius: 3px;
+    cursor: pointer; font-size: 12px; display: none;
+    line-height: 1; padding: 0;
+  }
+  .time-block:hover .block-color-btn { display: block; }
+  .block-cat-btn {
+    position: absolute;
+    top: 2px;
+    right: 48px;
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: white;
+    width: 18px; height: 18px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+    padding: 0;
+    display: none;
+    z-index: 3;
+  }
+  .time-block:hover .block-cat-btn { display: block; }
+  .block-cat-btn.has-category { display: block; opacity: 1; background: rgba(255,255,255,0.95); color: #1f2d24; }
+  .block-cat-btn:hover { background: rgba(255,255,255,0.95); color: #1f2d24; }
+  .block-cal-dot {
+    position: absolute; bottom: 2px; right: 4px;
+    font-size: 11px; opacity: 0.85;
+    line-height: 1; pointer-events: none;
+  }
+  .timeline.drop-target { background: rgba(139,115,85,0.04); }
+
+  /* Reflection */
+  .reflection { margin-top: 16px; padding-top: 14px; border-top: 2px solid var(--ink); display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 700px) { .reflection { grid-template-columns: 1fr; } }
+  .reflect-box h3 { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 5px; font-weight: 600; }
+  .reflect-box textarea { width: 100%; min-height: 70px; border: 1px solid var(--line); background: transparent; font-family: inherit; font-size: 14px; color: var(--ink); resize: vertical; outline: none; line-height: 20px; padding: 5px 7px; border-radius: 4px; }
+  .reflect-box textarea:focus { border-color: var(--accent); }
+
+  /* Modals/Popups */
+  .color-picker-pop { position: absolute; background: white; border: 1px solid var(--line); border-radius: 6px; padding: 4px; display: flex; gap: 3px; box-shadow: var(--shadow); z-index: 50; top: 28px; left: 16px; }
+  .color-dot { width: 16px; height: 16px; border-radius: 3px; cursor: pointer; border: 1px solid rgba(0,0,0,0.1); }
+  .color-dot:hover { transform: scale(1.15); }
+  .glide-legend { margin-top: 14px; padding: 8px; background: var(--bg); border-radius: 6px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; font-size: 11px; }
+  .glide-item { text-align: center; padding: 3px; border-radius: 4px; color: white; font-weight: 600; letter-spacing: 1px; line-height: 1.4; }
+  .glide-item small { opacity: 0.85; font-size: 10px; font-weight: 400; }
+  .footer-note { text-align: center; margin-top: 14px; font-size: 13px; color: var(--ink-soft); font-style: italic; }
+
+  .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal { background: white; border-radius: 10px; padding: 26px; max-width: 520px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
+  .modal h2 { font-size: 21px; font-weight: 500; margin-bottom: 6px; }
+  .modal p { font-size: 15px; color: var(--ink-soft); margin-bottom: 14px; line-height: 1.5; }
+  .modal label { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--ink-soft); margin: 12px 0 4px; font-weight: 600; }
+  .modal input[type="text"], .modal input[type="url"] { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: 15px; outline: none; }
+  .modal input:focus { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+  .modal-btn { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--line); background: white; cursor: pointer; font-family: inherit; font-size: 15px; color: var(--ink); }
+  .modal-btn.primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .modal-btn:hover { background: var(--hover); }
+  .modal-btn.primary:hover { background: #3d8a6e; }
+  .modal-checkbox-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 15px; }
+  .modal-checkbox-row input { width: 16px; height: 16px; }
+  .modal-divider { margin: 16px 0 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .modal-cleanup-btn { background: var(--bg); border: 1px solid var(--line); padding: 9px 11px; border-radius: 6px; cursor: pointer; font-family: inherit; font-size: 15px; color: var(--ink); width: 100%; text-align: left; }
+  .modal-cleanup-btn:hover { background: var(--hover); color: var(--error); border-color: var(--error); }
+  .modal-cleanup-btn small { color: var(--ink-soft); font-size: 13px; display: block; margin-top: 2px; }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--ink); color: white; padding: 11px 16px; border-radius: 8px; font-size: 15px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); z-index: 200; animation: slideIn 0.2s ease; max-width: 380px; }
+  .toast.success { background: var(--success); }
+  .toast.error { background: var(--error); }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  @media print {
+    body { background: white; padding: 0; }
+    .topbar, .add-task-btn, .task-delete, .block-delete, .resize-handle, .type-filter, .block-sub-remove, .col-done-toggle { display: none !important; }
+    .paper { box-shadow: none; }
+  }
+  /* === RITUAL MODAL === */
+  .ritual-modal {
+    background: white; border-radius: 12px; padding: 0;
+    max-width: 920px; width: 100%;
+    max-height: 92vh; overflow: hidden;
+    display: grid; grid-template-columns: 280px 1fr;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+  }
+  @media (max-width: 800px) { .ritual-modal { grid-template-columns: 1fr; max-height: 95vh; } }
+  .ritual-history {
+    background: var(--bg);
+    padding: 22px;
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+    max-height: 92vh;
+  }
+  @media (max-width: 800px) { .ritual-history { max-height: 200px; border-right: none; border-bottom: 1px solid var(--line); } }
+  .ritual-history h3 {
+    font-size: 13px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--ink-soft); margin-bottom: 14px; font-weight: 700;
+  }
+  .ritual-history-day {
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px dashed var(--line);
+  }
+  .ritual-history-day:last-child { border-bottom: none; }
+  .ritual-history-date {
+    font-size: 12px; color: var(--ink-soft);
+    text-transform: uppercase; letter-spacing: 1.5px;
+    margin-bottom: 6px; font-weight: 600;
+  }
+  .ritual-history-section {
+    margin-bottom: 8px;
+  }
+  .ritual-history-label {
+    font-size: 12px; color: var(--ink-soft); margin-bottom: 2px;
+  }
+  .ritual-history-item {
+    font-size: 13px;
+    color: var(--ink-soft);
+    line-height: 1.4;
+    padding: 1px 0;
+    opacity: 0.7;
+  }
+  .ritual-history-empty {
+    font-size: 13px; color: var(--ink-soft); font-style: italic;
+    padding: 14px 0; text-align: center; opacity: 0.6;
+  }
+  /* Rechte Spalte: flex-Container mit scrollbarem Body und sticky Footer */
+  .ritual-content {
+    display: flex;
+    flex-direction: column;
+    max-height: 92vh;
+    overflow: hidden;
+  }
+  .ritual-content-header {
+    padding: 24px 28px 12px;
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .ritual-content-header h2 {
+    font-size: 24px; font-weight: 300; margin-bottom: 4px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .ritual-content-header p {
+    font-size: 15px; color: var(--ink-soft);
+    margin: 0; line-height: 1.5;
+  }
+  .ritual-content-body {
+    padding: 20px 28px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .ritual-content-footer {
+    padding: 14px 28px;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+    flex-shrink: 0;
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .ritual-section {
+    margin-bottom: 18px;
+    padding: 14px;
+    background: var(--bg);
+    border-radius: 8px;
+    border-left: 3px solid var(--accent);
+  }
+  .ritual-section:last-child { margin-bottom: 0; }
+  .ritual-section.gratitude { border-left-color: var(--warn); }
+  .ritual-section.why { border-left-color: var(--love, #d97a7a); }
+  .ritual-section.goals { border-left-color: var(--drive, #5b8ca8); }
+  .ritual-section.reached { border-left-color: var(--success); }
+  .ritual-section.learned { border-left-color: var(--inner, #7ba087); }
+  .ritual-section h3 {
+    font-size: 14px; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--ink); margin-bottom: 4px; font-weight: 700;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .ritual-section .section-hint {
+    font-size: 13px; color: var(--ink-soft); margin-bottom: 10px; line-height: 1.4;
+  }
+  .ritual-input-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+  }
+  .ritual-num {
+    width: 20px; height: 20px;
+    background: white; border: 1px solid var(--line);
+    border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 12px; color: var(--ink-soft);
+    flex-shrink: 0; font-weight: 600;
+  }
+  .ritual-input {
+    flex: 1; padding: 7px 10px;
+    border: 1px solid var(--line); border-radius: 5px;
+    font-family: inherit; font-size: 15px; outline: none;
+    background: white;
+  }
+  .ritual-input:focus { border-color: var(--accent); }
+
+  /* Ritual summary (Tagesabschluss) */
+  .reflect-ritual-summary {
+    margin-top: 18px;
+    padding: 14px 18px;
+    background: var(--bg);
+    border-radius: 8px;
+    border-top: 2px solid var(--ink);
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+  .reflect-ritual-summary strong {
+    color: var(--ink); font-weight: 600;
+    text-transform: uppercase; letter-spacing: 1px;
+    font-size: 12px;
+  }
+  .reflect-ritual-summary .ritual-row { margin-bottom: 6px; }
+  .reflect-ritual-summary .ritual-row:last-child { margin-bottom: 0; }
+  /* === WOCHENANSICHT === */
+  .work-area.week-mode {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .week-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 8px 4px 14px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 0;
+  }
+  .week-nav-btn {
+    background: white; border: 1px solid var(--line);
+    padding: 6px 12px; border-radius: 6px;
+    font-size: 14px; color: var(--ink-soft);
+    font-family: inherit; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .week-nav-btn:hover { background: var(--hover); color: var(--ink); border-color: var(--accent); }
+  .week-label {
+    font-size: 16px; font-weight: 500;
+    letter-spacing: 0.5px; color: var(--ink);
+    text-align: center; flex: 1;
+  }
+
+  .week-grid {
+    display: grid;
+    grid-template-columns: 50px repeat(7, 1fr);
+    gap: 0;
+    background: var(--bg);
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+  }
+  .week-hour-col {
+    background: var(--paper);
+    border-right: 1px solid var(--line);
+  }
+  .week-hour-row {
+    font-size: 12px;
+    color: var(--ink-soft);
+    text-align: right;
+    padding: 2px 6px 0 0;
+    border-bottom: 1px dashed var(--line);
+    box-sizing: border-box;
+  }
+  .week-day-col {
+    position: relative;
+    background: var(--paper);
+    border-right: 1px solid var(--line);
+    min-width: 0;
+  }
+  .week-day-col:last-child { border-right: none; }
+  .week-day-col.today { background: rgba(200,159,92,0.04); }
+  .week-day-col.selected { background: rgba(139,115,85,0.06); }
+
+  .week-day-header {
+    padding: 8px 6px;
+    border-bottom: 2px solid var(--line);
+    text-align: center;
+    background: white;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    height: 76px;
+    box-sizing: border-box;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .week-day-header.today {
+    background: var(--ink);
+    color: white;
+  }
+  .week-day-header.today .week-day-name,
+  .week-day-header.today .week-day-date { color: white; }
+  .week-day-name {
+    font-size: 12px; letter-spacing: 1.5px;
+    font-weight: 700; color: var(--ink-soft);
+    text-transform: uppercase; line-height: 1.1;
+  }
+  .week-day-date {
+    font-size: 15px; font-weight: 600;
+    color: var(--ink); margin-top: 2px;
+  }
+  .week-day-markers {
+    display: flex; flex-wrap: wrap;
+    justify-content: center; gap: 3px;
+    margin-top: 5px;
+  }
+  .week-marker {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 1px 6px;
+    font-size: 12px;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    line-height: 1.3;
+  }
+  .week-day-header.today .week-marker {
+    background: rgba(255,255,255,0.15);
+    border-color: rgba(255,255,255,0.3);
+    color: white;
+  }
+
+  .week-day-body {
+    position: relative;
+    overflow: hidden;
+  }
+  .week-hour-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 1px;
+    border-bottom: 1px dashed var(--line);
+  }
+  .week-now-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: var(--error);
+    z-index: 4;
+  }
+  .week-now-line::before {
+    content: '';
+    position: absolute;
+    left: -3px; top: -3px;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--error);
+  }
+
+  .week-block {
+    position: absolute;
+    left: 2px; right: 2px;
+    background: var(--accent);
+    color: white;
+    border-radius: 4px;
+    padding: 2px 5px;
+    font-size: 12px;
+    line-height: 1.25;
+    overflow: hidden;
+    z-index: 2;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    display: flex; align-items: flex-start; gap: 3px;
+  }
+  .week-block.locked {
+    border: 1.5px solid rgba(255,255,255,0.4);
+  }
+  .week-block.outlook-block {
+    background: repeating-linear-gradient(45deg, #6b6b6b, #6b6b6b 4px, #5e5e5e 4px, #5e5e5e 8px);
+    color: white;
+    border: 1.5px solid #4a4a4a;
+  }
+  /* Custom-Tooltip mit 0ms Delay */
+  .custom-tooltip {
+    position: fixed;
+    z-index: 1000;
+    background: #1f2d24;
+    color: white;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.5;
+    max-width: 360px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    pointer-events: none;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .week-block-icon { flex-shrink: 0; font-size: 13px; line-height: 1; padding-top: 1px; }
+  .week-block-text {
+    flex: 1; min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    word-break: break-word;
+  }
+
+  .week-hint {
+    text-align: center;
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--ink-soft);
+    font-style: italic;
+  }
+
+  /* Wochenansicht: Mobile */
+  @media (max-width: 900px) {
+    .week-grid {
+      grid-template-columns: 40px repeat(7, minmax(110px, 1fr));
+      overflow-x: auto;
+    }
+    .week-day-col { min-width: 110px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <h1>GLIDE <span>Timebox</span></h1>
+    <div class="topbar-right">
+      <span class="sync-status" id="syncStatus"></span>
+      <button class="sync-btn" id="syncBtn" title="Pipedrive synchronisieren"><span class="sync-icon">⟳</span> Sync</button>
+      <input type="date" class="date-input" id="dateInput">
+      <div class="mode-toggle">
+        <button class="mode-btn" data-mode="sort">📥 Sortieren</button>
+        <button class="mode-btn" data-mode="plan">📅 Planen</button>
+        <button class="mode-btn" data-mode="week">🗓 Kalender</button>
+      </div>
+      <button class="ritual-btn morning" id="morningRitualBtn" title="Morgen-Ritual">✨ Morgen</button>
+      <button class="ritual-btn evening" id="eveningRitualBtn" title="Abend-Ritual">🌙 Abend</button>
+      <button class="icon-btn" id="settingsBtn" title="Einstellungen">⚙</button>
+      <button class="icon-btn" id="printBtn">🖨</button>
+      <button class="icon-btn" id="resetBtn">↺</button>
+    </div>
+  </div>
+
+  <div class="paper">
+    <div class="work-area" id="workArea">
+      <!-- Wird dynamisch gerendert -->
+    </div>
+
+    <div id="ritualSummary"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const HOUR_HEIGHT = 64; const START_HOUR = 5; const END_HOUR = 23;
+const COLORS = {
+  give:  {bg:'#c89f5c',label:'GIVE',  desc:'Anderen helfen'},
+  love:  {bg:'#d97a7a',label:'LOVE',  desc:'Familie & Freunde'},
+  inner: {bg:'#7ba087',label:'INNER', desc:'Sport & Achtsamkeit'},
+  drive: {bg:'#5b8ca8',label:'DRIVE', desc:'Auto & Leidenschaft'},
+  earn:  {bg:'#a08562',label:'EARN',  desc:'Business & Geld'},
+};
+const COLOR_KEYS = Object.keys(COLORS);
+const TYPES = {
+  call:     {icon:'📞',label:'Anrufe',   labelSingular:'Anruf',    defaultDuration:15, defaultColor:'earn',  batchLabel:'Anruf-Block'},
+  email:    {icon:'✉️',label:'E-Mails',  labelSingular:'E-Mail',   defaultDuration:5,  defaultColor:'earn',  batchLabel:'Mail-Block'},
+  meeting:  {icon:'🤝',label:'Termine',  labelSingular:'Termin',   defaultDuration:60, defaultColor:'earn',  batchLabel:'Termin'},
+  task:     {icon:'✓', label:'Aufgaben', labelSingular:'Aufgabe',  defaultDuration:30, defaultColor:'earn',  batchLabel:'Task-Block'},
+  deadline: {icon:'⚠️',label:'Fristen',  labelSingular:'Frist',    defaultDuration:15, defaultColor:'earn',  batchLabel:'Frist'},
+  lunch:    {icon:'🍽',label:'Pause',    labelSingular:'Pause',    defaultDuration:60, defaultColor:'inner', batchLabel:'Pause'},
+};
+const SOURCE_ICONS = {pipedrive:'💼',outlook:'📅',todo:'📋',planner:'📋',manual:''};
+
+// Spalten-Definitionen
+const COLUMNS = {
+  inbox:     { title: 'EINGANG',    hint: 'Neu eingegangen · sortiere von hier',   showFilter: true,  isInbox: true },
+  topTasks:  { title: 'TOP TASKS',  hint: 'Was MUSS heute passieren?',             showFilter: false },
+  secondary: { title: 'SECONDARY',  hint: 'Wichtig, aber nicht kritisch',          showFilter: false },
+  brainDump: { title: 'BRAIN DUMP', hint: 'Alles raus aus dem Kopf',               showFilter: false },
+};
+
+let state = null;
+let config = null;
+let currentDate = todayKey();
+let dragData = null;
+let resizeData = null;
+let saveTimer = null;
+let activeTypeFilter = 'all';
+let openDoneSections = {}; // { columnKey: bool }
+
+function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function uid(){return 'x'+Date.now()+Math.floor(Math.random()*10000);}
+function emptyDay(){return {
+  mit:'',inbox:[],topTasks:[],secondary:[],brainDump:[],
+  blocks:[],reflect:{good:'',tomorrow:'',top3:''},
+  morningRitual:{gratitude:['','',''],why:['','',''],goals:['','','']},
+  eveningRitual:{gratitude:['','',''],goalsReached:['','',''],learned:['','','']},
+  morningPromptShown:false,
+  deletedCalEvents:[],
+  mode:'sort',lastSync:null
+};}
+function defaultConfig(){return {webhookUrlGet:'',webhookUrlWrite:'',webhookUrlExport:'',autoSync:true,biDirectional:false};}
+const dayKey=(d)=>'timebox:day:'+d;
+const CONFIG_KEY='timebox:config';
+
+// ===== Supabase Storage Layer =====
+let sb = null;
+let currentUser = null;
+let supabaseConfig = null; // {url, anonKey}
+
+const SUPABASE_CONFIG_KEY = 'timebox:supabaseConfig';
+
+function loadSupabaseConfig(){
+  try{
+    const raw = localStorage.getItem(SUPABASE_CONFIG_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){return null;}
+}
+function saveSupabaseConfig(cfg){
+  localStorage.setItem(SUPABASE_CONFIG_KEY, JSON.stringify(cfg));
+}
+function initSupabase(){
+  supabaseConfig = loadSupabaseConfig();
+  if(!supabaseConfig || !supabaseConfig.url || !supabaseConfig.anonKey)return false;
+  if(typeof window.supabase==='undefined'){
+    console.warn('Supabase JS-Client nicht geladen');
+    return false;
+  }
+  try {
+    sb = window.supabase.createClient(supabaseConfig.url, supabaseConfig.anonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    return true;
+  } catch(e){console.error('Supabase init failed',e);return false;}
+}
+async function checkAuth(){
+  if(!sb)return null;
+  try {
+    const { data, error } = await sb.auth.getSession();
+    if(error || !data.session)return null;
+    currentUser = data.session.user;
+    return currentUser;
+  } catch(e){console.error('checkAuth failed',e);return null;}
+}
+
+// Hauptspeicher: Supabase wenn verfügbar, localStorage als Fallback und Cache
+async function storageGet(key){
+  // 1. Supabase als primäre Quelle
+  if(sb && currentUser){
+    try {
+      const { data, error } = await sb
+        .from('kv_storage')
+        .select('value')
+        .eq('user_id', currentUser.id)
+        .eq('key', key)
+        .maybeSingle();
+      if(!error && data && data.value !== null && data.value !== undefined){
+        // Cache in localStorage für Offline-Zugriff
+        const v = typeof data.value === 'string' ? data.value : JSON.stringify(data.value);
+        try{localStorage.setItem(key, v);}catch(e){}
+        return v;
+      }
+    } catch(e){console.warn('storageGet Supabase failed for',key,e);}
+  }
+  // 2. window.storage (Claude-Skill-Storage falls vorhanden)
+  if(typeof window.storage!=='undefined'&&window.storage&&window.storage.get){
+    try{const r=await window.storage.get(key);if(r&&r.value)return r.value;}catch(e){}
+  }
+  // 3. localStorage als Fallback
+  try{return localStorage.getItem(key);}catch(e){return null;}
+}
+
+async function storageSet(key,value){
+  // Immer in localStorage (Cache)
+  try{localStorage.setItem(key,value);}catch(e){console.error(e);}
+  // Wenn Supabase verfügbar: auch dorthin schreiben
+  if(sb && currentUser){
+    try {
+      // value ist String (JSON) - parsen für jsonb
+      let parsed;
+      try{parsed = JSON.parse(value);}catch(e){parsed = value;}
+      const { error } = await sb
+        .from('kv_storage')
+        .upsert({
+          user_id: currentUser.id,
+          key: key,
+          value: parsed
+        }, { onConflict: 'user_id,key' });
+      if(error)console.warn('storageSet Supabase failed for',key,error);
+    } catch(e){console.warn('storageSet Supabase exception',key,e);}
+  }
+  // Auch window.storage falls vorhanden
+  if(typeof window.storage!=='undefined'&&window.storage&&window.storage.set){
+    try{await window.storage.set(key,value);}catch(e){}
+  }
+}
+
+async function storageDelete(key){
+  try{localStorage.removeItem(key);}catch(e){}
+  if(sb && currentUser){
+    try {
+      await sb.from('kv_storage')
+        .delete()
+        .eq('user_id', currentUser.id)
+        .eq('key', key);
+    } catch(e){console.warn('storageDelete failed',key,e);}
+  }
+}
+
+// Migration: lokale Daten in Supabase hochladen (einmalig)
+async function migrateLocalToSupabase(){
+  if(!sb || !currentUser){toast('Bitte erst einloggen','error');return;}
+  const keysToMigrate = [];
+  try {
+    for(let i=0; i<localStorage.length; i++){
+      const k = localStorage.key(i);
+      if(k && (k.startsWith('timebox:') || k.startsWith('day:') || k === 'timebox-config' || k === 'timebox:outlookCategories')){
+        keysToMigrate.push(k);
+      }
+    }
+  } catch(e){toast('Lokale Daten lesen fehlgeschlagen','error');return;}
+  if(keysToMigrate.length === 0){toast('Keine lokalen Daten zum Migrieren','info');return;}
+  toast('Migriere '+keysToMigrate.length+' Einträge...','info');
+  let ok=0, fail=0;
+  for(const k of keysToMigrate){
+    const v = localStorage.getItem(k);
+    if(v === null) continue;
+    try {
+      let parsed;
+      try{parsed = JSON.parse(v);}catch(e){parsed = v;}
+      const { error } = await sb
+        .from('kv_storage')
+        .upsert({user_id: currentUser.id, key: k, value: parsed}, {onConflict:'user_id,key'});
+      if(error){fail++; console.warn('migrate fail',k,error);}
+      else ok++;
+    } catch(e){fail++;}
+  }
+  toast('Migration fertig: '+ok+' OK, '+fail+' Fehler', fail>0?'warning':'success');
+}
+
+async function loadDay(date){
+  const raw=await storageGet(dayKey(date));
+  if(raw){try{return Object.assign(emptyDay(),JSON.parse(raw));}catch(e){}}
+  return emptyDay();
+}
+async function saveDayNow(){await storageSet(dayKey(currentDate),JSON.stringify(state));}
+async function loadConfig(){
+  const raw=await storageGet(CONFIG_KEY);
+  if(raw){try{return Object.assign(defaultConfig(),JSON.parse(raw));}catch(e){}}
+  return defaultConfig();
+}
+async function saveConfig(){await storageSet(CONFIG_KEY,JSON.stringify(config));}
+function scheduleSave(){if(saveTimer)clearTimeout(saveTimer);saveTimer=setTimeout(saveDayNow,400);}
+function minutesToY(mins){return ((mins-START_HOUR*60)/60)*HOUR_HEIGHT;}
+function yToMinutes(y){return Math.round((y/HOUR_HEIGHT)*60/15)*15+START_HOUR*60;}
+function fmtTime(mins){return String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');}
+function isoToMinutes(iso){const d=new Date(iso);return d.getHours()*60+d.getMinutes();}
+function fmtDueLabel(dueDateStr,todayStr){
+  if(!dueDateStr)return '';
+  const due=new Date(dueDateStr+'T00:00:00');
+  const today=new Date(todayStr+'T00:00:00');
+  const diffDays=Math.round((due-today)/(1000*60*60*24));
+  if(diffDays<0)return Math.abs(diffDays)+'T überf.';
+  if(diffDays===0)return 'heute';
+  if(diffDays===1)return 'morgen';
+  return '+'+diffDays+'T';
+}
+function getTypeMeta(type){return TYPES[type]||TYPES.task;}
+
+// Verteilt Blöcke auf horizontale Spalten, wenn sie sich zeitlich überlappen
+// Gibt {block, lane, totalLanes} zurück
+function layoutBlocks(blocks){
+  if(!blocks||blocks.length===0)return [];
+  // Nach Startzeit sortieren, bei Gleichstand nach Dauer (länger zuerst)
+  const sorted=blocks.slice().sort((a,b)=>{
+    if(a.startMin!==b.startMin)return a.startMin-b.startMin;
+    return b.durationMin-a.durationMin;
+  });
+  // Cluster bilden: zusammenhängende Gruppen überlappender Blöcke
+  const clusters=[];
+  let currentCluster=[];
+  let currentClusterEnd=0;
+  sorted.forEach(b=>{
+    const bEnd=b.startMin+b.durationMin;
+    if(currentCluster.length===0||b.startMin<currentClusterEnd){
+      currentCluster.push(b);
+      currentClusterEnd=Math.max(currentClusterEnd,bEnd);
+    } else {
+      clusters.push(currentCluster);
+      currentCluster=[b];
+      currentClusterEnd=bEnd;
+    }
+  });
+  if(currentCluster.length>0)clusters.push(currentCluster);
+  
+  // Pro Cluster: Greedy-Lane-Assignment
+  const result=[];
+  clusters.forEach(cluster=>{
+    const lanes=[]; // lanes[i] = endTime des aktuellen Blocks in Lane i
+    const assignments=cluster.map(b=>{
+      const bEnd=b.startMin+b.durationMin;
+      // Erste Lane finden, die frei ist
+      let lane=lanes.findIndex(end=>end<=b.startMin);
+      if(lane===-1){
+        lane=lanes.length;
+        lanes.push(bEnd);
+      } else {
+        lanes[lane]=bEnd;
+      }
+      return {block:b,lane:lane};
+    });
+    const totalLanes=lanes.length;
+    assignments.forEach(a=>{
+      result.push({block:a.block,lane:a.lane,totalLanes:totalLanes});
+    });
+  });
+  return result;
+}
+
+function darkenHex(hex,percent){
+  // hex: #rrggbb -> dunkler um percent (0-100)
+  const m=/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if(!m)return hex;
+  const f=(c)=>Math.max(0,Math.round(parseInt(c,16)*(100-percent)/100));
+  return '#'+[f(m[1]),f(m[2]),f(m[3])].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+// Custom-Tooltip mit 0ms Delay (Browser-title hat ~1.5s Verzögerung)
+let _customTooltipEl=null;
+function getTooltipEl(){
+  if(!_customTooltipEl){
+    _customTooltipEl=document.createElement('div');
+    _customTooltipEl.className='custom-tooltip';
+    _customTooltipEl.style.display='none';
+    document.body.appendChild(_customTooltipEl);
+  }
+  return _customTooltipEl;
+}
+function attachCustomTooltip(el,text){
+  if(!text)return;
+  // title-Attribut entfernen, damit Browser-Tooltip nicht parallel kommt
+  el.removeAttribute('title');
+  el.addEventListener('mouseenter',(e)=>{
+    const tt=getTooltipEl();
+    tt.textContent=text;
+    tt.style.display='block';
+    positionTooltip(tt,e);
+  });
+  el.addEventListener('mousemove',(e)=>{
+    const tt=getTooltipEl();
+    if(tt.style.display==='block')positionTooltip(tt,e);
+  });
+  el.addEventListener('mouseleave',()=>{
+    const tt=getTooltipEl();
+    tt.style.display='none';
+  });
+}
+function positionTooltip(tt,e){
+  const x=e.clientX+12;
+  const y=e.clientY+16;
+  const ttRect=tt.getBoundingClientRect();
+  const w=window.innerWidth,h=window.innerHeight;
+  // Bei Bildschirmrand nach links/oben springen
+  let finalX=x,finalY=y;
+  if(x+ttRect.width>w-10)finalX=e.clientX-ttRect.width-12;
+  if(y+ttRect.height>h-10)finalY=e.clientY-ttRect.height-12;
+  tt.style.left=Math.max(10,finalX)+'px';
+  tt.style.top=Math.max(10,finalY)+'px';
+}
+
+// Baut den Anzeigetitel aus Pipedrive-Subject + Person/Org
+// Format:
+//   Person + Org  → "Anruf — Hr. Müller (Müller GmbH)"
+//   Nur Person    → "Anruf — Hr. Müller"
+//   Nur Org       → "Anruf — Müller GmbH"
+//   Sonst         → "Anruf"
+function buildPipedriveTitle(p){
+  const subject=p.subject||p.type||'Aktivität';
+  const person=p.person_name||'';
+  const org=p.org_name||'';
+  if(person&&org)return subject+' — '+person+' ('+org+')';
+  if(person)return subject+' — '+person;
+  if(org)return subject+' — '+org;
+  return subject;
+}
+function isCompletedToday(task){if(!task.done||!task.completedAt)return false;return task.completedAt.slice(0,10)===todayKey();}
+function markTaskDone(task,isDone){
+  task.done=isDone;
+  task.completedAt=isDone?new Date().toISOString():null;
+  // Alle Kopien der gleichen Aufgabe in anderen Listen synchronisieren
+  // Match-Kriterium: gleiche externalId + source (Pipedrive/Planner) ODER gleicher Text (manuelle)
+  const matchKey=(t)=>{
+    if(t.id===task.id)return false; // sich selbst überspringen
+    if(task.externalId&&t.externalId===task.externalId&&t.source===task.source)return true;
+    if(!task.externalId&&task.source==='manual'&&t.source==='manual'&&t.text===task.text)return true;
+    return false;
+  };
+  ['inbox','topTasks','secondary','brainDump'].forEach(key=>{
+    (state[key]||[]).forEach(t=>{
+      if(matchKey(t)){
+        t.done=isDone;
+        t.completedAt=task.completedAt;
+      }
+    });
+  });
+  // Auch in Block-Items
+  (state.blocks||[]).forEach(block=>{
+    (block.items||[]).forEach(it=>{
+      if(it.sourceId===task.id||(task.externalId&&it.externalId===task.externalId&&it.source===task.source)){
+        it.done=isDone;
+      }
+    });
+  });
+}
+
+function purgeAllFromSource(source){
+  let count=0;
+  ['inbox','topTasks','secondary','brainDump'].forEach(key=>{
+    count+=state[key].filter(t=>t.source===source).length;
+    state[key]=state[key].filter(t=>t.source!==source);
+  });
+  state.blocks.forEach(block=>{if(block.items)block.items=block.items.filter(it=>it.source!==source);});
+  state.blocks=state.blocks.filter(b=>{
+    if(b.source===source)return false;
+    if(b.items&&b.items.length===0)return false;
+    return true;
+  });
+  return count;
+}
+
+// Sortierung: offen zuerst (nach Urgency), erledigte separat sortiert
+function sortTasks(tasks){
+  const open=tasks.filter(t=>!t.done);
+  const done=tasks.filter(t=>t.done);
+  open.sort((a,b)=>{
+    const order={overdue:0,today:1,upcoming:2,someday:3};
+    const aOrd=order[a.urgency]!==undefined?order[a.urgency]:99;
+    const bOrd=order[b.urgency]!==undefined?order[b.urgency]:99;
+    if(aOrd!==bOrd)return aOrd-bOrd;
+    return (a.due_date||'').localeCompare(b.due_date||'');
+  });
+  done.sort((a,b)=>(b.completedAt||'').localeCompare(a.completedAt||''));
+  return {open,done};
+}
+
+// =====================================================
+// RENDER
+// =====================================================
+function render(){
+  renderHeader();
+  renderModeAndPhase();
+  renderGlideElements();
+  renderWorkArea();
+  renderReflection();
+}
+
+function renderHeader(){
+  // mit/dateDisplay/glideBar wurden entfernt - nichts zu tun
+  // dateInput im Topbar wird hier aktualisiert
+  const dateInput=document.getElementById('dateInput');
+  if(dateInput)dateInput.value=currentDate;
+}
+
+function renderModeAndPhase(){
+  document.querySelectorAll('.mode-btn').forEach(btn=>btn.classList.toggle('active',btn.dataset.mode===state.mode));
+  // Ritual-Button-Status: ausgefüllt = highlighted
+  const morningBtn=document.getElementById('morningRitualBtn');
+  const eveningBtn=document.getElementById('eveningRitualBtn');
+  if(morningBtn)morningBtn.classList.toggle('completed',isRitualFilled(state.morningRitual));
+  if(eveningBtn)eveningBtn.classList.toggle('completed',isRitualFilled(state.eveningRitual));
+}
+function isRitualFilled(r){
+  if(!r)return false;
+  return Object.values(r).some(arr=>Array.isArray(arr)&&arr.some(v=>v&&v.trim()));
+}
+
+function renderGlideElements(){
+  // glideBar/glideLegend wurden entfernt - nichts zu tun
+}
+
+async function renderWorkArea(){
+  const area=document.getElementById('workArea');
+  // Timeline scroll-position merken (für sticky Tagesplan im Plan-Modus)
+  let savedTimelineScroll=null;
+  let savedWindowScroll=null;
+  const oldTimeline=area.querySelector('.timeline-col');
+  if(oldTimeline)savedTimelineScroll=oldTimeline.scrollTop;
+  savedWindowScroll=window.scrollY;
+
+  area.innerHTML='';
+  area.className='work-area '+(state.mode==='sort'?'sort-mode':(state.mode==='plan'?'plan-mode':'week-mode'));
+
+  if(state.mode==='sort'){
+    // Links: Eingang (50% Breite)
+    area.appendChild(buildColumn('inbox'));
+    // Rechts: Container mit Top Tasks oben (volle Breite), darunter Secondary + Brain Dump
+    const targetsCol=document.createElement('div');
+    targetsCol.className='sort-targets';
+    targetsCol.appendChild(buildColumn('topTasks'));
+    const targetsRow=document.createElement('div');
+    targetsRow.className='sort-targets-row';
+    targetsRow.appendChild(buildColumn('secondary'));
+    targetsRow.appendChild(buildColumn('brainDump'));
+    targetsCol.appendChild(targetsRow);
+    area.appendChild(targetsCol);
+  } else if(state.mode==='plan') {
+    // Linke Spalte: Top oben (volle Breite), darunter Secondary + Brain Dump nebeneinander
+    const listsCol=document.createElement('div');
+    listsCol.className='plan-lists';
+    listsCol.appendChild(buildColumn('topTasks'));
+    const listsRow=document.createElement('div');
+    listsRow.className='plan-lists-row';
+    listsRow.appendChild(buildColumn('secondary'));
+    listsRow.appendChild(buildColumn('brainDump'));
+    listsCol.appendChild(listsRow);
+    area.appendChild(listsCol);
+    // Rechte Spalte: Tagesplan
+    area.appendChild(buildTimelineColumn());
+  } else if(state.mode==='week') {
+    await buildWeekView(area);
+  }
+
+  // Scroll-Positionen wiederherstellen
+  if(savedTimelineScroll!==null){
+    const newTimeline=area.querySelector('.timeline-col');
+    if(newTimeline)newTimeline.scrollTop=savedTimelineScroll;
+  }
+  if(savedWindowScroll!==null&&savedWindowScroll>0){
+    window.scrollTo(0,savedWindowScroll);
+  }
+}
+
+function buildColumn(key){
+  const meta=COLUMNS[key];
+  const tasks=state[key]||[];
+  const {open,done}=sortTasks(tasks);
+
+  const col=document.createElement('div');
+  col.className='col'+(key==='inbox'?' col-inbox':'');
+  col.dataset.colKey=key;
+
+  // Header
+  const header=document.createElement('div');
+  header.className='col-header';
+  const title=document.createElement('div');
+  title.className='col-title'+(meta.isInbox?' inbox':'');
+  title.textContent=meta.title;
+  header.appendChild(title);
+
+  const count=document.createElement('div');
+  count.className='col-count';
+  // Bei Inbox: zähle überfällige extra
+  if(meta.isInbox){
+    const overdue=open.filter(t=>t.urgency==='overdue').length;
+    if(overdue>0){
+      count.textContent=open.length+' · '+overdue+' überf.';
+      count.className='col-count alert';
+    } else {
+      count.textContent=open.length;
+    }
+  } else {
+    count.textContent=open.length;
+  }
+  header.appendChild(count);
+  col.appendChild(header);
+
+  // (Hint entfernt)
+
+  // Type filter (nur Inbox)
+  if(meta.showFilter){
+    col.appendChild(buildTypeFilter(open));
+  }
+
+  // Liste der offenen
+  const list=document.createElement('div');
+  list.className='task-list';
+  open.forEach(task=>{
+    const item=buildTaskItem(task,key);
+    if(meta.showFilter&&activeTypeFilter!=='all'&&(task.type||'task')!==activeTypeFilter){
+      item.classList.add('hidden');
+    }
+    list.appendChild(item);
+  });
+  col.appendChild(list);
+
+  // Add-Button (nicht in Inbox – die ist nur für externe)
+  if(!meta.isInbox){
+    const btn=document.createElement('button');
+    btn.className='add-task-btn';
+    btn.textContent='+ Aufgabe';
+    btn.onclick=()=>{
+      // Default: EARN (Business). Bei Brain Dump auch EARN als neutralster Start.
+      // Farbe kann pro Task per Klick auf den Farbstreifen geändert werden.
+      state[key].push({id:uid(),text:'',done:false,color:'earn',scheduled:false,source:'manual',type:'task'});
+      scheduleSave();render();
+    };
+    col.appendChild(btn);
+  }
+
+  // Done-Section
+  if(done.length>0){
+    const isOpen=!!openDoneSections[key];
+    const toggle=document.createElement('button');
+    toggle.className='col-done-toggle'+(isOpen?' open':'');
+    toggle.innerHTML='✓ '+done.length+' erledigt <span class="arrow">▾</span>';
+    toggle.onclick=()=>{openDoneSections[key]=!isOpen;render();};
+    col.appendChild(toggle);
+
+    if(isOpen){
+      const doneList=document.createElement('div');
+      doneList.className='col-done-list';
+      done.forEach(task=>doneList.appendChild(buildTaskItem(task,key)));
+      col.appendChild(doneList);
+    }
+  }
+
+  // Drop-Target für Spalte
+  col.addEventListener('dragover',(e)=>{
+    if(!dragData)return;
+    if(dragData.type==='moveTask'&&dragData.fromKey===key)return;
+    if(dragData.type==='moveBlock')return; // Block aus Tagesplan: spezielles Handling unten
+    e.preventDefault();
+    e.stopPropagation();
+    col.classList.add('drop-target');
+  });
+  col.addEventListener('dragleave',(e)=>{
+    if(e.target===col||!col.contains(e.relatedTarget))col.classList.remove('drop-target');
+  });
+  col.addEventListener('drop',(e)=>{
+    col.classList.remove('drop-target');
+    if(!dragData)return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    if(dragData.type==='moveTask'){
+      moveTaskBetweenLists(dragData.fromKey,dragData.taskId,key);
+    } else if(dragData.type==='blockToList'){
+      moveBlockToList(dragData.blockId,key);
+    }
+    dragData=null;
+  });
+
+  return col;
+}
+
+function buildTypeFilter(openTasks){
+  const filterEl=document.createElement('div');
+  filterEl.className='type-filter';
+  const counts={all:openTasks.length};
+  openTasks.forEach(t=>{
+    const type=t.type||'task';
+    counts[type]=(counts[type]||0)+1;
+  });
+  if(counts.all===0)return filterEl;
+
+  const all=document.createElement('button');
+  all.className='type-chip'+(activeTypeFilter==='all'?' active':'');
+  all.innerHTML='Alle <span class="count">'+counts.all+'</span>';
+  all.onclick=()=>{activeTypeFilter='all';render();};
+  filterEl.appendChild(all);
+
+  Object.keys(TYPES).forEach(typeKey=>{
+    if(!counts[typeKey])return;
+    const t=TYPES[typeKey];
+    const chip=document.createElement('button');
+    chip.className='type-chip'+(activeTypeFilter===typeKey?' active':'');
+    chip.innerHTML=t.icon+' <span class="count">'+counts[typeKey]+'</span>';
+    chip.title=t.label;
+    chip.onclick=()=>{activeTypeFilter=(activeTypeFilter===typeKey?'all':typeKey);render();};
+    filterEl.appendChild(chip);
+  });
+  return filterEl;
+}
+
+function buildTaskItem(task,listKey){
+  const item=document.createElement('div');
+  let cls='task-item';
+  if(task.done)cls+=' done';
+  if(task.scheduled&&!task.done)cls+=' scheduled';
+  if(task.source&&task.source!=='manual')cls+=' from-external';
+  if(task.urgency&&!task.done)cls+=' urgency-'+task.urgency;
+  item.className=cls;
+  item.draggable=!!task.text&&!task.done;
+  item.dataset.taskId=task.id;
+  item.dataset.fromKey=listKey;
+
+  let tooltip=task.text;
+  if(task.meta){
+    if(task.meta.person)tooltip+='\n👤 '+task.meta.person;
+    if(task.meta.org)tooltip+='\n🏢 '+task.meta.org;
+    if(task.meta.deal)tooltip+='\n💼 '+task.meta.deal;
+    if(task.meta.source)tooltip+='\n📋 '+task.meta.source;
+    if(typeof task.meta.percentComplete==='number'&&task.meta.percentComplete>0)tooltip+='\n⏳ '+task.meta.percentComplete+'% erledigt';
+    if(task.meta.checklist&&task.meta.checklist.total>0)tooltip+='\n☑ Checkliste: '+(task.meta.checklist.total-task.meta.checklist.active)+'/'+task.meta.checklist.total;
+    if(task.meta.note)tooltip+='\n📝 '+task.meta.note.replace(/<[^>]*>/g,'').slice(0,200);
+  }
+  item.title=tooltip;
+
+  const cb=document.createElement('div');
+  cb.className='task-checkbox'+(task.done?' checked':'');
+  cb.textContent=task.done?'✓':'';
+  cb.onclick=async()=>{
+    const wasNotDone=!task.done;
+    markTaskDone(task,!task.done);
+    scheduleSave();render();
+    if(task.source&&task.source!=='manual'&&config.biDirectional&&config.webhookUrlWrite){
+      writeBack(task,wasNotDone?'mark_done':'mark_undone');
+    }
+  };
+  item.appendChild(cb);
+
+  const color=document.createElement('div');
+  color.className='task-color';
+  color.style.background=(COLORS[task.color]||COLORS.drive).bg;
+  color.title='Farbe ändern';
+  color.onclick=(e)=>{e.stopPropagation();showColorPicker(item,task);};
+  item.appendChild(color);
+
+  const typeIcon=document.createElement('span');
+  typeIcon.className='task-type-icon';
+  typeIcon.textContent=getTypeMeta(task.type).icon;
+  typeIcon.title=getTypeMeta(task.type).labelSingular;
+  item.appendChild(typeIcon);
+
+  // Pin-Icon, wenn die Aufgabe eingeplant ist (aber nicht erledigt)
+  if(task.scheduled&&!task.done){
+    const pin=document.createElement('span');
+    pin.className='scheduled-pin';
+    pin.textContent='📍';
+    pin.title='Im Tagesplan eingeplant';
+    item.appendChild(pin);
+  }
+
+  const input=document.createElement('input');
+  input.type='text';input.className='task-text';input.placeholder='Aufgabe…';
+  input.value=task.text;input.disabled=!!task.done;
+  input.oninput=()=>{task.text=input.value;item.draggable=!!input.value&&!task.done;scheduleSave();};
+  item.appendChild(input);
+
+  if(task.done&&isCompletedToday(task)){
+    const meta=document.createElement('span');
+    meta.className='task-meta completed';
+    meta.textContent='✓';
+    item.appendChild(meta);
+  } else if(task.due_date&&task.source==='pipedrive'){
+    const meta=document.createElement('span');
+    meta.className='task-meta'+(task.urgency==='overdue'?' overdue':(task.urgency==='today'?' today':''));
+    meta.textContent=fmtDueLabel(task.due_date,todayKey());
+    item.appendChild(meta);
+  }
+
+  const del=document.createElement('button');
+  del.className='task-delete';del.innerHTML='×';
+  del.onclick=(e)=>{
+    e.stopPropagation();
+    state[listKey]=state[listKey].filter(t=>t.id!==task.id);
+    scheduleSave();render();
+  };
+  item.appendChild(del);
+
+  item.addEventListener('dragstart',(e)=>{
+    if(!task.text||task.done){e.preventDefault();return;}
+    e.stopPropagation();
+    dragData={type:'moveTask',fromKey:listKey,taskId:task.id,task:task};
+    e.dataTransfer.effectAllowed='move';
+    e.dataTransfer.setData('text/plain',task.text);
+    item.classList.add('dragging');
+  });
+  item.addEventListener('dragend',()=>item.classList.remove('dragging'));
+  return item;
+}
+
+function moveTaskBetweenLists(fromKey,taskId,toKey){
+  if(fromKey===toKey)return;
+  const task=state[fromKey].find(t=>t.id===taskId);
+  if(!task)return;
+  // Aus Eingang KOPIEREN statt MOVEN: Eingang ist Quelle, andere Listen sind Sortierungen
+  if(fromKey==='inbox'){
+    // Prüfen ob Task bereits in Ziel-Liste (über externalId/source vermeiden Duplikate)
+    const exists=state[toKey].some(t=>{
+      if(task.externalId&&t.externalId===task.externalId&&t.source===task.source)return true;
+      if(t.id===taskId)return true;
+      return false;
+    });
+    if(exists){
+      toast('Aufgabe ist bereits in dieser Liste','info');
+      return;
+    }
+    // Kopie mit neuer ID erstellen
+    const copy=Object.assign({},task,{id:'task_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)});
+    state[toKey].push(copy);
+  } else {
+    state[fromKey]=state[fromKey].filter(t=>t.id!==taskId);
+    state[toKey].push(task);
+  }
+  scheduleSave();render();
+}
+
+function moveBlockToList(blockId,toKey){
+  // Block aus Tagesplan in Liste verschieben = Block löschen, Items in Liste werfen
+  const block=state.blocks.find(b=>b.id===blockId);
+  if(!block||block.locked)return;
+  // Source-Tasks "scheduled = false" setzen
+  (block.items||[]).forEach(it=>{
+    if(it.sourceListKey&&it.sourceId){
+      const list=state[it.sourceListKey];
+      if(list){
+        const t=list.find(t=>t.id===it.sourceId);
+        if(t){
+          t.scheduled=false;
+          // Falls Source-Liste nicht die Ziel-Liste ist, in die Ziel-Liste verschieben
+          if(it.sourceListKey!==toKey){
+            state[it.sourceListKey]=state[it.sourceListKey].filter(x=>x.id!==it.sourceId);
+            state[toKey].push(t);
+          }
+        }
+      }
+    }
+  });
+  state.blocks=state.blocks.filter(b=>b.id!==blockId);
+  scheduleSave();render();
+  toast('Block aufgelöst, Aufgaben zurück in Liste','success');
+}
+
+function showBlockColorPicker(parent,block){
+  document.querySelectorAll('.color-picker-pop').forEach(p=>p.remove());
+  const pop=document.createElement('div');
+  pop.className='color-picker-pop';
+  pop.style.top='28px';
+  pop.style.right='4px';
+  pop.style.left='auto';
+  COLOR_KEYS.forEach(k=>{
+    const dot=document.createElement('div');
+    dot.className='color-dot';
+    dot.style.background=COLORS[k].bg;
+    dot.title=COLORS[k].label+' – '+COLORS[k].desc;
+    dot.onclick=(e)=>{
+      e.stopPropagation();
+      block.color=k;
+      // Auch alle Source-Tasks dieses Blocks umfärben
+      (block.items||[]).forEach(it=>{
+        if(it.sourceListKey&&it.sourceId){
+          const list=state[it.sourceListKey];
+          if(list){const t=list.find(t=>t.id===it.sourceId);if(t)t.color=k;}
+        }
+      });
+      pop.remove();
+      scheduleSave();render();
+    };
+    pop.appendChild(dot);
+  });
+  parent.appendChild(pop);
+  setTimeout(()=>{
+    const closer=(ev)=>{if(!pop.contains(ev.target)){pop.remove();document.removeEventListener('click',closer);}};
+    document.addEventListener('click',closer);
+  },0);
+}
+
+function showOutlookCategoryPicker(parent,block){
+  document.querySelectorAll('.outlook-cat-pop').forEach(p=>p.remove());
+  const cats=window._outlookCategories||[];
+  const pop=document.createElement('div');
+  pop.className='outlook-cat-pop';
+  // Position: relativ zum geklickten Button (catBtn), aber via fixed → nicht von Block-Container abgeschnitten
+  const btnRect=parent.querySelector('.block-cat-btn')?.getBoundingClientRect();
+  const popLeft=btnRect?(btnRect.left+btnRect.width+6):100;
+  const popTop=btnRect?btnRect.top:100;
+  pop.style.cssText='position:fixed;top:'+popTop+'px;left:'+popLeft+'px;background:white;border:1px solid #ddd;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,0.2);padding:6px;z-index:1000;max-height:380px;overflow-y:auto;min-width:240px;font-size:13px;';
+  const none=document.createElement('div');
+  none.style.cssText='padding:8px 12px;cursor:pointer;color:#888;border-radius:4px;border-bottom:1px solid #eee;margin-bottom:4px;';
+  none.textContent='— Keine Kategorie —';
+  none.onmouseenter=()=>none.style.background='#f5f5f5';
+  none.onmouseleave=()=>none.style.background='';
+  none.onclick=(e)=>{
+    e.stopPropagation();
+    delete block.outlookCategory;
+    if(block.exportedToCal)block.dirtyForCal=true;
+    pop.remove();
+    scheduleSave();render();
+  };
+  pop.appendChild(none);
+  if(cats.length===0){
+    const empty=document.createElement('div');
+    empty.style.cssText='padding:10px 12px;color:#999;';
+    empty.textContent='Noch keine Kategorien geladen. Erst syncen.';
+    pop.appendChild(empty);
+  } else {
+    cats.forEach(c=>{
+      const item=document.createElement('div');
+      item.style.cssText='padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:10px;border-radius:4px;'+(block.outlookCategory===c.name?'background:#e8f3ee;font-weight:600;':'');
+      const swatch=document.createElement('span');
+      swatch.style.cssText='display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,0.1);background:'+(c.hex||'#ccc')+';flex-shrink:0;';
+      const txt=document.createElement('span');
+      txt.textContent=c.name;
+      item.appendChild(swatch);
+      item.appendChild(txt);
+      item.onmouseenter=()=>{if(block.outlookCategory!==c.name)item.style.background='#f5f5f5';};
+      item.onmouseleave=()=>{if(block.outlookCategory!==c.name)item.style.background='';};
+      item.onclick=(e)=>{
+        e.stopPropagation();
+        block.outlookCategory=c.name;
+        if(block.exportedToCal)block.dirtyForCal=true;
+        pop.remove();
+        scheduleSave();render();
+      };
+      pop.appendChild(item);
+    });
+  }
+  // Direkt an body anhängen, nicht an Block - dann nicht beschnitten
+  document.body.appendChild(pop);
+  // Edge-Detection: wenn rechts kein Platz, links neben Btn anzeigen
+  const popRect=pop.getBoundingClientRect();
+  if(popRect.right>window.innerWidth-10){
+    pop.style.left=Math.max(10,(btnRect?btnRect.left:100)-popRect.width-6)+'px';
+  }
+  if(popRect.bottom>window.innerHeight-10){
+    pop.style.top=Math.max(10,window.innerHeight-popRect.height-10)+'px';
+  }
+  setTimeout(()=>{
+    const closer=(ev)=>{if(!pop.contains(ev.target)){pop.remove();document.removeEventListener('click',closer);}};
+    document.addEventListener('click',closer);
+  },0);
+}
+
+function showColorPicker(parent,task){
+  document.querySelectorAll('.color-picker-pop').forEach(p=>p.remove());
+  const pop=document.createElement('div');pop.className='color-picker-pop';
+  COLOR_KEYS.forEach(k=>{
+    const dot=document.createElement('div');
+    dot.className='color-dot';dot.style.background=COLORS[k].bg;dot.title=COLORS[k].label+' – '+COLORS[k].desc;
+    dot.onclick=(e)=>{
+      e.stopPropagation();
+      task.color=k;
+      // Auch alle Blöcke im Tagesplan umfärben, die diese Aufgabe enthalten
+      state.blocks.forEach(b=>{
+        if(!b.items)return;
+        const hasThisTask=b.items.some(it=>it.sourceId===task.id);
+        if(hasThisTask){
+          // Block-Farbe nur ändern, wenn alle Items dieselbe Source haben
+          // oder wenn es ein Single-Item-Block ist
+          if(b.items.length===1||b.items.every(it=>it.sourceId===task.id)){
+            b.color=k;
+          }
+        }
+      });
+      pop.remove();
+      scheduleSave();render();
+    };
+    pop.appendChild(dot);
+  });
+  parent.appendChild(pop);
+  setTimeout(()=>{
+    const closer=(ev)=>{if(!pop.contains(ev.target)){pop.remove();document.removeEventListener('click',closer);}};
+    document.addEventListener('click',closer);
+  },0);
+}
+
+// =====================================================
+// TIMELINE
+// =====================================================
+function buildTimelineColumn(){
+  const col=document.createElement('div');
+  col.className='timeline-col';
+  const header=document.createElement('div');
+  header.className='timeline-header';
+  const title=document.createElement('div');
+  title.className='timeline-title';
+  title.textContent='TAGESPLAN';
+  header.appendChild(title);
+
+  const right=document.createElement('div');
+  right.className='timeline-header-right';
+
+  const outlookCount=state.blocks.filter(b=>b.source==='outlook').length;
+  if(outlookCount>0){
+    const badge=document.createElement('div');
+    badge.className='col-count';badge.textContent='📅 '+outlookCount;
+    right.appendChild(badge);
+  }
+
+  // Export-Status & Button: 3 Kategorien
+  const toCreate=state.blocks.filter(b=>!b.locked&&!b.exportedToCal);
+  const toUpdate=state.blocks.filter(b=>!b.locked&&b.exportedToCal&&b.dirtyForCal);
+  const toDelete=Array.isArray(state.deletedCalEvents)?state.deletedCalEvents:[];
+  const totalActions=toCreate.length+toUpdate.length+toDelete.length;
+  const stableExported=state.blocks.filter(b=>!b.locked&&b.exportedToCal&&!b.dirtyForCal).length;
+
+  // Status-Anzeige (Text neben dem Button)
+  const status=document.createElement('span');
+  status.className='timeline-export-status';
+  if(totalActions===0&&stableExported===0&&toDelete.length===0){
+    status.textContent='Keine Termine im Kalender';
+    status.classList.add('neutral');
+  } else if(totalActions===0){
+    status.textContent='✓ '+stableExported+' synchron';
+    status.classList.add('synced');
+  } else {
+    const parts=[];
+    if(toCreate.length>0)parts.push(toCreate.length+' neu');
+    if(toUpdate.length>0)parts.push(toUpdate.length+' geändert');
+    if(toDelete.length>0)parts.push(toDelete.length+' zu löschen');
+    status.textContent=parts.join(' · ');
+    status.classList.add('pending');
+  }
+  right.appendChild(status);
+
+  // Export-Button: immer sichtbar und immer klickbar
+  const exportBtn=document.createElement('button');
+  exportBtn.className='timeline-export-btn';
+  exportBtn.innerHTML='📤 In Kalender senden';
+  exportBtn.title='Synchronisiert Blöcke und gelöschte Termine mit Google Kalender';
+  exportBtn.onclick=()=>exportAllBlocks();
+  right.appendChild(exportBtn);
+  header.appendChild(right);
+  col.appendChild(header);
+
+  const tl=document.createElement('div');
+  tl.className='timeline';tl.id='timeline';
+  for(let h=START_HOUR;h<=END_HOUR;h++){
+    const top=document.createElement('div');top.className='hour-row';top.style.height=(HOUR_HEIGHT/2)+'px';
+    const lbl=document.createElement('div');lbl.className='hour-label';lbl.textContent=String(h).padStart(2,'0')+':00';
+    top.appendChild(lbl);tl.appendChild(top);
+    const bot=document.createElement('div');bot.className='hour-row half';bot.style.height=(HOUR_HEIGHT/2)+'px';
+    const lbl2=document.createElement('div');lbl2.className='hour-label minor';lbl2.textContent=':30';
+    bot.appendChild(lbl2);tl.appendChild(bot);
+  }
+  if(currentDate===todayKey()){
+    const now=new Date();const nowMin=now.getHours()*60+now.getMinutes();
+    if(nowMin>=START_HOUR*60&&nowMin<=END_HOUR*60){
+      const line=document.createElement('div');line.className='now-line';
+      line.style.top=minutesToY(nowMin)+'px';tl.appendChild(line);
+    }
+  }
+  layoutBlocks(state.blocks).forEach(({block,lane,totalLanes})=>{
+    tl.appendChild(buildBlock(block,lane,totalLanes));
+  });
+
+  tl.ondragover=(e)=>{
+    if(!dragData)return;
+    if(dragData.type==='moveTask'||dragData.type==='moveBlock'){
+      e.preventDefault();tl.classList.add('drop-target');
+    }
+  };
+  tl.ondragleave=(e)=>{if(e.target===tl)tl.classList.remove('drop-target');};
+  tl.ondrop=(e)=>{
+    e.preventDefault();tl.classList.remove('drop-target');
+    if(!dragData)return;
+    const rect=tl.getBoundingClientRect();const y=e.clientY-rect.top;
+    let startMin=yToMinutes(y);
+    startMin=Math.max(START_HOUR*60,Math.min(END_HOUR*60-15,startMin));
+    if(dragData.type==='moveTask'){
+      const task=dragData.task;
+      const typeMeta=getTypeMeta(task.type);
+      // Block-Farbe: bei Pipedrive immer Type-Default (EARN), sonst Task-Farbe
+      const blockColor=(task.source==='pipedrive')?typeMeta.defaultColor:(task.color||typeMeta.defaultColor);
+      state.blocks.push({
+        id:uid(),title:task.text||'Aufgabe',type:task.type||'task',
+        startMin,durationMin:typeMeta.defaultDuration,
+        color:blockColor,
+        sourceListKey:dragData.fromKey,sourceId:task.id,
+        source:task.source||'manual',externalId:task.externalId,
+        locked:false,
+        items:[{id:uid(),text:task.text||'Aufgabe',done:false,sourceListKey:dragData.fromKey,sourceId:task.id,externalId:task.externalId,source:task.source||'manual',meta:task.meta||null}]
+      });
+      const srcTask=state[dragData.fromKey].find(t=>t.id===task.id);
+      if(srcTask)srcTask.scheduled=true;
+    } else if(dragData.type==='moveBlock'){
+      const b=state.blocks.find(b=>b.id===dragData.blockId);
+      if(b&&!b.locked&&b.startMin!==startMin){
+        b.startMin=startMin;
+        if(b.exportedToCal)b.dirtyForCal=true;
+      }
+    }
+    dragData=null;scheduleSave();render();
+  };
+
+  col.appendChild(tl);
+  return col;
+}
+
+// =====================================================
+// WOCHENANSICHT (Read-only)
+// =====================================================
+const WEEK_HOUR_HEIGHT = 42; // etwas kompakter als Tagesansicht
+
+function getWeekStartDate(dateStr){
+  const d=new Date(dateStr+'T00:00:00');
+  const day=d.getDay(); // 0=So, 1=Mo, ...
+  const diff=(day===0?-6:1-day); // auf Montag
+  d.setDate(d.getDate()+diff);
+  return d;
+}
+function dateToKey(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
+async function buildWeekView(area){
+  // Laden aller 7 Tage der aktuellen Woche
+  const weekStart=getWeekStartDate(currentDate);
+  const days=[];
+  for(let i=0;i<7;i++){
+    const d=new Date(weekStart);
+    d.setDate(weekStart.getDate()+i);
+    const key=dateToKey(d);
+    let dayState=null;
+    if(key===currentDate){
+      dayState=state; // aktueller Tag in memory
+    } else {
+      const raw=await storageGet(dayKey(key));
+      if(raw){try{dayState=JSON.parse(raw);}catch(e){}}
+    }
+    days.push({date:d,key:key,state:dayState||emptyDay()});
+  }
+
+  // Pipedrive-Aktivitäten der nächsten 30 Tage gruppieren
+  // Quelle: alle Pipedrive-Tasks im inbox des heutigen states (vom Sync mit erweitertem Fenster)
+  const futurePd={}; // {date: [task,...]}
+  ['inbox','topTasks','secondary','brainDump'].forEach(listKey=>{
+    state[listKey].forEach(t=>{
+      if(t.source!=='pipedrive')return;
+      if(!t.due_date)return;
+      if(t.scheduled)return; // schon im Plan
+      if(!futurePd[t.due_date])futurePd[t.due_date]=[];
+      futurePd[t.due_date].push(t);
+    });
+  });
+
+  // === Header mit Navigation ===
+  const navBar=document.createElement('div');
+  navBar.className='week-nav';
+  const prev=document.createElement('button');
+  prev.className='week-nav-btn';prev.textContent='← Vorherige Woche';
+  prev.onclick=async()=>{
+    const d=new Date(weekStart);
+    d.setDate(d.getDate()-7);
+    currentDate=dateToKey(d);
+    state=await loadDay(currentDate);
+    document.getElementById('dateInput').value=currentDate;
+    render();
+  };
+  navBar.appendChild(prev);
+
+  const weekLabel=document.createElement('div');
+  weekLabel.className='week-label';
+  const endDate=new Date(weekStart);endDate.setDate(weekStart.getDate()+6);
+  const fmt=(d)=>d.toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+  weekLabel.textContent='Woche '+fmt(weekStart)+' – '+fmt(endDate);
+  navBar.appendChild(weekLabel);
+
+  const today=document.createElement('button');
+  today.className='week-nav-btn';today.textContent='Diese Woche';
+  today.onclick=async()=>{
+    currentDate=todayKey();
+    state=await loadDay(currentDate);
+    document.getElementById('dateInput').value=currentDate;
+    render();
+  };
+  navBar.appendChild(today);
+
+  const next=document.createElement('button');
+  next.className='week-nav-btn';next.textContent='Nächste Woche →';
+  next.onclick=async()=>{
+    const d=new Date(weekStart);
+    d.setDate(d.getDate()+7);
+    currentDate=dateToKey(d);
+    state=await loadDay(currentDate);
+    document.getElementById('dateInput').value=currentDate;
+    render();
+  };
+  navBar.appendChild(next);
+
+  area.appendChild(navBar);
+
+  // === Wochen-Grid ===
+  const grid=document.createElement('div');
+  grid.className='week-grid';
+
+  // Linke Stunden-Spalte
+  const hourCol=document.createElement('div');
+  hourCol.className='week-hour-col';
+  const hourHeader=document.createElement('div');
+  hourHeader.className='week-day-header';
+  hourHeader.innerHTML='&nbsp;';
+  hourCol.appendChild(hourHeader);
+  for(let h=START_HOUR;h<=END_HOUR;h++){
+    const row=document.createElement('div');
+    row.className='week-hour-row';
+    row.style.height=WEEK_HOUR_HEIGHT+'px';
+    row.textContent=String(h).padStart(2,'0')+':00';
+    hourCol.appendChild(row);
+  }
+  grid.appendChild(hourCol);
+
+  // 7 Tag-Spalten
+  const todayKeyStr=todayKey();
+  const dayNames=['Mo','Di','Mi','Do','Fr','Sa','So'];
+  days.forEach((day,idx)=>{
+    const col=document.createElement('div');
+    col.className='week-day-col';
+    if(day.key===todayKeyStr)col.classList.add('today');
+    if(day.key===currentDate)col.classList.add('selected');
+
+    // Header
+    const header=document.createElement('div');
+    header.className='week-day-header';
+    if(day.key===todayKeyStr)header.classList.add('today');
+
+    const dayName=document.createElement('div');
+    dayName.className='week-day-name';
+    dayName.textContent=dayNames[idx];
+    header.appendChild(dayName);
+
+    const dayDate=document.createElement('div');
+    dayDate.className='week-day-date';
+    dayDate.textContent=day.date.getDate()+'.'+(day.date.getMonth()+1)+'.';
+    header.appendChild(dayDate);
+
+    // Pipedrive-Marker (ungeplante Aufgaben mit due_date an diesem Tag)
+    const pdForDay=futurePd[day.key]||[];
+    if(pdForDay.length>0){
+      const markers=document.createElement('div');
+      markers.className='week-day-markers';
+      const counts={};
+      pdForDay.forEach(t=>{
+        const type=t.type||'task';
+        counts[type]=(counts[type]||0)+1;
+      });
+      Object.keys(counts).forEach(type=>{
+        const m=document.createElement('span');
+        m.className='week-marker';
+        m.textContent=getTypeMeta(type).icon+' '+counts[type];
+        m.title=counts[type]+'× '+getTypeMeta(type).label+' (ungeplant)';
+        markers.appendChild(m);
+      });
+      header.appendChild(markers);
+    }
+
+    // Klick auf Header → diesen Tag in Day-View öffnen
+    header.style.cursor='pointer';
+    header.title='Klicken um diesen Tag im Tagesplan zu öffnen';
+    header.onclick=async()=>{
+      currentDate=day.key;
+      state=await loadDay(currentDate);
+      state.mode='plan';
+      document.getElementById('dateInput').value=currentDate;
+      render();
+    };
+
+    col.appendChild(header);
+
+    // Body mit Stunden-Linien und Blöcken
+    const body=document.createElement('div');
+    body.className='week-day-body';
+    body.style.height=((END_HOUR-START_HOUR+1)*WEEK_HOUR_HEIGHT)+'px';
+
+    // Stunden-Linien
+    for(let h=START_HOUR;h<=END_HOUR;h++){
+      const line=document.createElement('div');
+      line.className='week-hour-line';
+      line.style.top=((h-START_HOUR)*WEEK_HOUR_HEIGHT)+'px';
+      body.appendChild(line);
+    }
+
+    // Now-line wenn heute
+    if(day.key===todayKeyStr){
+      const now=new Date();
+      const nowMin=now.getHours()*60+now.getMinutes();
+      if(nowMin>=START_HOUR*60&&nowMin<=END_HOUR*60){
+        const nowLine=document.createElement('div');
+        nowLine.className='week-now-line';
+        nowLine.style.top=(((nowMin-START_HOUR*60)/60)*WEEK_HOUR_HEIGHT)+'px';
+        body.appendChild(nowLine);
+      }
+    }
+
+    // Blöcke (mit Multi-Lane Layout für überlappende Termine)
+    layoutBlocks(day.state.blocks||[]).forEach(({block,lane,totalLanes})=>{
+      body.appendChild(buildWeekBlock(block,lane,totalLanes));
+    });
+
+    col.appendChild(body);
+    grid.appendChild(col);
+  });
+
+  area.appendChild(grid);
+
+  // Hint unten
+  const hint=document.createElement('div');
+  hint.className='week-hint';
+  hint.textContent='Klick auf einen Wochentag öffnet ihn im Tagesplan · Marker im Kopf zeigen ungeplante Pipedrive-Aktivitäten';
+  area.appendChild(hint);
+}
+
+function buildWeekBlock(block,lane,totalLanes){
+  const div=document.createElement('div');
+  div.className='week-block';
+  if(block.locked)div.classList.add('locked');
+  if(block.source==='outlook')div.classList.add('outlook-block');
+  div.style.top=(((block.startMin-START_HOUR*60)/60)*WEEK_HOUR_HEIGHT)+'px';
+  div.style.height=Math.max(18,(block.durationMin/60)*WEEK_HOUR_HEIGHT-1)+'px';
+  // Multi-Lane Layout
+  if(typeof lane==='number'&&typeof totalLanes==='number'&&totalLanes>1){
+    const widthPercent=100/totalLanes;
+    div.style.left='calc('+(lane*widthPercent)+'% + 1px)';
+    div.style.width='calc('+widthPercent+'% - 2px)';
+    div.style.right='auto';
+  }
+  if(block.source==='outlook'){
+    if(block.categoryHex){
+      div.style.background='repeating-linear-gradient(45deg, '+block.categoryHex+', '+block.categoryHex+' 4px, '+darkenHex(block.categoryHex,15)+' 4px, '+darkenHex(block.categoryHex,15)+' 8px)';
+    }
+  } else {
+    div.style.background=(COLORS[block.color]||COLORS.earn).bg;
+  }
+
+  const items=block.items||[];
+  const isBatch=items.length>1;
+  const typeMeta=getTypeMeta(block.type);
+  const timeStr=fmtTime(block.startMin)+' – '+fmtTime(block.startMin+block.durationMin);
+
+  let titleText;
+  if(isBatch)titleText=typeMeta.batchLabel;
+  else if(items.length===1)titleText=items[0].text;
+  else titleText=block.title;
+
+  div.innerHTML='<span class="week-block-icon">'+typeMeta.icon+'</span><span class="week-block-text">'+escapeHtml(titleText)+(isBatch?' ('+items.length+'×)':'')+'</span>';
+
+  // Vollständiger Tooltip mit allen Infos
+  let tt=titleText+'\n'+timeStr;
+  if(block.source==='outlook'){
+    if(block.categoryName)tt+='\n🏷 '+block.categoryName;
+    if(block.location)tt+='\n📍 '+block.location;
+    if(block.organizer)tt+='\n👤 '+block.organizer;
+    if(block.isOnline)tt+='\n💻 Online-Meeting';
+    if(block.bodyPreview)tt+='\n📝 '+block.bodyPreview;
+  } else if(isBatch){
+    tt+='\n\n'+items.map(it=>(it.done?'✓ ':'☐ ')+it.text).join('\n');
+  } else if(items.length===1&&items[0].text!==titleText){
+    tt+='\n'+items[0].text;
+  }
+  attachCustomTooltip(div,tt);
+
+  return div;
+}
+
+function buildBlock(block,lane,totalLanes){
+  const div=document.createElement('div');
+  let cls='time-block';
+  if(block.locked)cls+=' locked';
+  if(block.source==='outlook')cls+=' outlook-block';
+  // Kollision: prüfen ob block sich mit anderem Block überlappt (außer mit sich selbst und außer Outlook-mit-Outlook)
+  const blockEnd=block.startMin+block.durationMin;
+  const collides=state.blocks.some(other=>{
+    if(other.id===block.id)return false;
+    // Outlook-mit-Outlook ist OK (Kalender hat manchmal Doppelbuchungen)
+    if(block.source==='outlook'&&other.source==='outlook')return false;
+    const otherEnd=other.startMin+other.durationMin;
+    return block.startMin<otherEnd&&blockEnd>other.startMin;
+  });
+  if(collides)cls+=' collision';
+  div.className=cls;
+  div.draggable=!block.locked;
+  div.style.top=minutesToY(block.startMin)+'px';
+  div.style.height=((block.durationMin/60)*HOUR_HEIGHT)+'px';
+  // Multi-Lane Layout: nebeneinander statt übereinander
+  if(typeof lane==='number'&&typeof totalLanes==='number'&&totalLanes>1){
+    const widthPercent=100/totalLanes;
+    div.style.left='calc('+(lane*widthPercent)+'% + 2px)';
+    div.style.width='calc('+widthPercent+'% - 4px)';
+    div.style.right='auto';
+  }
+  // Outlook-Blöcke: nutzen Kategorie-Hex als Hintergrund (mit Schraffur), sonst grau
+  if(block.source==='outlook'){
+    if(block.categoryHex){
+      div.style.background='repeating-linear-gradient(45deg, '+block.categoryHex+', '+block.categoryHex+' 6px, '+darkenHex(block.categoryHex,15)+' 6px, '+darkenHex(block.categoryHex,15)+' 12px)';
+    }
+    // sonst Standard grau-schraffiert (CSS-Klasse)
+  } else {
+    div.style.background=(COLORS[block.color]||COLORS.drive).bg;
+  }
+  // Bei größeren Blöcken (>= 30 Min) darf der Titel umbrechen
+  if(block.durationMin>=30) div.classList.add('multiline');
+  const items=block.items||[];
+  const isBatch=items.length>1;
+  const typeMeta=getTypeMeta(block.type);
+  const timeStr=fmtTime(block.startMin)+' – '+fmtTime(block.startMin+block.durationMin);
+
+  // Hauptzeile: Icon + Titel + (Anzahl bei Batch) – alles in einer Zeile
+  const head=document.createElement('div');
+  head.className='block-head';
+
+  const ico=document.createElement('span');
+  ico.className='block-type-icon';
+  ico.textContent=typeMeta.icon;
+  head.appendChild(ico);
+
+  const title=document.createElement('span');
+  title.className='block-title';
+  if(isBatch){
+    title.textContent=typeMeta.batchLabel;
+    div.title=typeMeta.batchLabel+' · '+timeStr;
+  } else if(items.length===1){
+    title.textContent=items[0].text;
+    div.title=items[0].text+' · '+timeStr;
+  } else {
+    title.textContent=block.title;
+    div.title=block.title+' · '+timeStr;
+  }
+  head.appendChild(title);
+
+  if(isBatch){
+    const badge=document.createElement('span');
+    badge.className='block-count';
+    badge.textContent=items.length+'×';
+    head.appendChild(badge);
+  }
+  div.appendChild(head);
+  if(isBatch){
+    const list=document.createElement('div');list.className='block-items';
+    const sortedItems=items.slice().sort((a,b)=>(a.done?1:0)-(b.done?1:0));
+    sortedItems.forEach(it=>{
+      const sub=document.createElement('div');sub.className='block-sub'+(it.done?' done':'');
+      const subCb=document.createElement('div');
+      subCb.className='block-sub-check'+(it.done?' checked':'');
+      subCb.textContent=it.done?'✓':'';
+      subCb.onclick=(e)=>{
+        e.stopPropagation();
+        const wasNotDone=!it.done;
+        it.done=!it.done;
+        if(it.done)it.completedAt=new Date().toISOString();
+        else it.completedAt=null;
+        if(it.sourceListKey&&it.sourceId){
+          const srcList=state[it.sourceListKey];
+          if(srcList){const srcTask=srcList.find(t=>t.id===it.sourceId);if(srcTask)markTaskDone(srcTask,it.done);}
+        }
+        scheduleSave();render();
+        if(it.source&&it.source!=='manual'&&config.biDirectional&&config.webhookUrlWrite){
+          writeBack({source:it.source,externalId:it.externalId,meta:it.meta},wasNotDone?'mark_done':'mark_undone');
+        }
+      };
+      sub.appendChild(subCb);
+      const txt=document.createElement('span');txt.className='block-sub-text';txt.textContent=it.text;txt.title=it.text;
+      sub.appendChild(txt);
+      const rm=document.createElement('button');rm.className='block-sub-remove';rm.innerHTML='×';rm.title='Aus Block entfernen';
+      rm.onclick=(e)=>{e.stopPropagation();removeItemFromBlock(block.id,it.id);};
+      sub.appendChild(rm);
+      list.appendChild(sub);
+    });
+    div.appendChild(list);
+  }
+  if(block.location){
+    const loc=document.createElement('div');loc.className='block-source';loc.textContent='📍 '+block.location;
+    div.appendChild(loc);
+  }
+  // Tooltip für Outlook-Blöcke erweitern
+  if(block.source==='outlook'){
+    let tt=block.title+' · '+timeStr;
+    if(block.categoryName)tt+='\n🏷 '+block.categoryName;
+    if(block.location)tt+='\n📍 '+block.location;
+    if(block.organizer)tt+='\n👤 '+block.organizer;
+    if(block.isOnline)tt+='\n💻 Online-Meeting';
+    if(block.bodyPreview)tt+='\n📝 '+block.bodyPreview;
+    div.title=tt;
+  }
+  if(!block.locked){
+    const del=document.createElement('button');del.className='block-delete';del.innerHTML='×';
+    del.onclick=(e)=>{e.stopPropagation();deleteBlock(block.id);};
+    div.appendChild(del);
+  }
+
+  // Color-Picker-Button im Block (links oben)
+  if(!block.locked){
+    const colorBtn=document.createElement('button');
+    colorBtn.className='block-color-btn';
+    colorBtn.title='Farbe ändern';
+    colorBtn.innerHTML='🎨';
+    colorBtn.onclick=(e)=>{
+      e.stopPropagation();
+      e.preventDefault();
+      showBlockColorPicker(div,block);
+    };
+    div.appendChild(colorBtn);
+
+    // Outlook-Kategorie-Button (Dropdown)
+    const catBtn=document.createElement('button');
+    catBtn.className='block-cat-btn';
+    catBtn.title=block.outlookCategory?('Kategorie: '+block.outlookCategory):'Outlook-Kategorie wählen';
+    catBtn.innerHTML='🏷';
+    if(block.outlookCategory){
+      catBtn.classList.add('has-category');
+      // Wenn Hex-Farbe verfügbar, kleiner Indikator
+      const cat=(window._outlookCategories||[]).find(c=>c.name===block.outlookCategory);
+      if(cat&&cat.hex)catBtn.style.borderBottom='3px solid '+cat.hex;
+    }
+    catBtn.onclick=(e)=>{
+      e.stopPropagation();
+      e.preventDefault();
+      showOutlookCategoryPicker(div,block);
+    };
+    div.appendChild(catBtn);
+  }
+
+  // Status-Indikator: ist dieser Block schon im Kalender?
+  if(block.exportedToCal){
+    const exportedDot=document.createElement('span');
+    exportedDot.className='block-cal-dot';
+    if(block.dirtyForCal){
+      exportedDot.classList.add('dirty');
+      exportedDot.textContent='✏️';
+      exportedDot.title='Im Kalender, aber geändert – muss neu synchronisiert werden';
+    } else {
+      exportedDot.textContent='📅';
+      exportedDot.title='Im Kalender ('+new Date(block.exportedToCal).toLocaleString('de-DE')+')';
+    }
+    div.appendChild(exportedDot);
+  }
+  if(!block.locked){
+    const handle=document.createElement('div');handle.className='resize-handle';
+    handle.onmousedown=(e)=>startResize(e,block);
+    div.appendChild(handle);
+    div.addEventListener('dragstart',(e)=>{
+      e.stopPropagation();
+      // Wenn Drag-Start mit Modifier → in Liste zurück
+      // Default: Block verschieben innerhalb Timeline
+      dragData={type:'moveBlock',blockId:block.id};
+      e.dataTransfer.effectAllowed='move';
+      e.dataTransfer.setData('text/plain',block.title);
+      div.classList.add('dragging');
+      // Listen-Drop-Detection: gleichzeitig blockToList anbieten
+      dragData.alsoBlockToList=true;
+    });
+    div.addEventListener('dragend',()=>{div.classList.remove('dragging');});
+    div.addEventListener('dragover',(e)=>{
+      if(!dragData||dragData.type!=='moveTask')return;
+      e.preventDefault();e.stopPropagation();
+      const incomingType=dragData.task.type||'task';
+      if(incomingType===block.type&&!block.locked)div.classList.add('batch-target');
+      else div.classList.add('batch-reject');
+    });
+    div.addEventListener('dragleave',()=>div.classList.remove('batch-target','batch-reject'));
+    div.addEventListener('drop',(e)=>{
+      div.classList.remove('batch-target','batch-reject');
+      if(!dragData||dragData.type!=='moveTask')return;
+      const incomingType=dragData.task.type||'task';
+      if(incomingType!==block.type){
+        e.preventDefault();e.stopPropagation();
+        toast('Andere Aufgabentypen können nicht gebatcht werden','error');
+        dragData=null;return;
+      }
+      e.preventDefault();e.stopPropagation();
+      addItemToBlock(block.id,dragData.fromKey,dragData.task);
+      dragData=null;
+    });
+  }
+  return div;
+}
+
+function addItemToBlock(blockId,listKey,task){
+  const block=state.blocks.find(b=>b.id===blockId);
+  if(!block)return;
+  if(block.items&&block.items.some(it=>it.sourceId===task.id)){
+    toast('Aufgabe ist bereits im Block','error');return;
+  }
+  if(!block.items)block.items=[];
+  block.items.push({
+    id:uid(),text:task.text||'Aufgabe',done:false,
+    sourceListKey:listKey,sourceId:task.id,
+    externalId:task.externalId,source:task.source||'manual',
+    meta:task.meta||null
+  });
+  const srcTask=state[listKey].find(t=>t.id===task.id);
+  if(srcTask)srcTask.scheduled=true;
+  const typeMeta=getTypeMeta(block.type);
+  block.durationMin=Math.min(8*60,block.durationMin+typeMeta.defaultDuration);
+  toast(getTypeMeta(block.type).labelSingular+' hinzugefügt ('+block.items.length+')','success');
+  scheduleSave();render();
+}
+
+function removeItemFromBlock(blockId,itemId){
+  const block=state.blocks.find(b=>b.id===blockId);
+  if(!block||!block.items)return;
+  const item=block.items.find(it=>it.id===itemId);
+  if(!item)return;
+  block.items=block.items.filter(it=>it.id!==itemId);
+  if(item.sourceListKey&&item.sourceId){
+    const srcList=state[item.sourceListKey];
+    if(srcList){const srcTask=srcList.find(t=>t.id===item.sourceId);if(srcTask)srcTask.scheduled=false;}
+  }
+  const typeMeta=getTypeMeta(block.type);
+  block.durationMin=Math.max(15,block.durationMin-typeMeta.defaultDuration);
+  if(block.items.length===0)state.blocks=state.blocks.filter(b=>b.id!==blockId);
+  scheduleSave();render();
+}
+
+function deleteBlock(blockId){
+  const block=state.blocks.find(b=>b.id===blockId);
+  if(!block)return;
+  // Wenn der Block einen Kalender-Termin hat, merken für späteren Delete-Sync
+  if(block.calEventId){
+    if(!state.deletedCalEvents)state.deletedCalEvents=[];
+    state.deletedCalEvents.push({
+      eventId:block.calEventId,
+      blockTitle:block.title||(block.items&&block.items[0]&&block.items[0].text)||'Block',
+      deletedAt:new Date().toISOString()
+    });
+  }
+  (block.items||[]).forEach(it=>{
+    if(it.sourceListKey&&it.sourceId){
+      const list=state[it.sourceListKey];
+      if(list){const t=list.find(t=>t.id===it.sourceId);if(t)t.scheduled=false;}
+    }
+  });
+  state.blocks=state.blocks.filter(b=>b.id!==blockId);
+  scheduleSave();render();
+}
+
+function startResize(e,block){
+  if(block.locked)return;
+  e.stopPropagation();e.preventDefault();
+  resizeData={id:block.id,startY:e.clientY,startDur:block.durationMin};
+  document.addEventListener('mousemove',onResizeMove);
+  document.addEventListener('mouseup',onResizeEnd);
+}
+function onResizeMove(e){
+  if(!resizeData)return;
+  const block=state.blocks.find(b=>b.id===resizeData.id);
+  if(!block)return;
+  const deltaY=e.clientY-resizeData.startY;
+  const deltaMin=Math.round((deltaY/HOUR_HEIGHT)*60/15)*15;
+  const newDur=Math.max(15,Math.min(8*60,resizeData.startDur+deltaMin));
+  if(block.durationMin!==newDur){block.durationMin=newDur;render();}
+}
+function onResizeEnd(){
+  if(resizeData){
+    const block=state.blocks.find(b=>b.id===resizeData.id);
+    if(block&&block.durationMin!==resizeData.startDur&&block.exportedToCal){
+      block.dirtyForCal=true;
+    }
+  }
+  resizeData=null;
+  document.removeEventListener('mousemove',onResizeMove);
+  document.removeEventListener('mouseup',onResizeEnd);
+  scheduleSave();
+}
+function renderReflection(){
+  renderRitualSummary();
+}
+
+function renderRitualSummary(){
+  const el=document.getElementById('ritualSummary');
+  if(!el)return;
+  const m=state.morningRitual;
+  const e=state.eveningRitual;
+  const mFilled=isRitualFilled(m);
+  const eFilled=isRitualFilled(e);
+  if(!mFilled&&!eFilled){el.innerHTML='';return;}
+
+  let html='<div class="reflect-ritual-summary">';
+  if(mFilled){
+    html+=buildRitualRow('✨ Morgen',[
+      ['Dankbarkeit',m.gratitude],
+      ['Warum',m.why],
+      ['Ziele',m.goals]
+    ]);
+  }
+  if(eFilled){
+    html+=buildRitualRow('🌙 Abend',[
+      ['Dankbarkeit',e.gratitude],
+      ['Erreicht',e.goalsReached],
+      ['Gelernt',e.learned]
+    ]);
+  }
+  html+='</div>';
+  el.innerHTML=html;
+}
+
+function buildRitualRow(label,sections){
+  let parts=[];
+  sections.forEach(([secLabel,arr])=>{
+    const items=(arr||[]).filter(v=>v&&v.trim());
+    if(items.length===0)return;
+    parts.push('<em style="opacity:0.7">'+secLabel+':</em> '+items.map(escapeHtml).join(' · '));
+  });
+  if(parts.length===0)return '';
+  return '<div class="ritual-row"><strong>'+label+'</strong> '+parts.join(' &nbsp; — &nbsp; ')+'</div>';
+}
+
+// =====================================================
+// SYNC
+// =====================================================
+async function performSync(silent=false){
+  if(!config.webhookUrlGet){if(!silent)showSettings();return;}
+  const btn=document.getElementById('syncBtn');const statusEl=document.getElementById('syncStatus');
+  btn.classList.add('syncing');btn.disabled=true;
+  statusEl.textContent='Sync läuft…';statusEl.className='sync-status';
+  try {
+    const url=config.webhookUrlGet+(config.webhookUrlGet.includes('?')?'&':'?')+'date='+currentDate;
+    const res=await fetch(url,{method:'GET'});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const data=await res.json();
+    await mergeIncoming(data);
+    state.lastSync=new Date().toISOString();
+    scheduleSave();render();
+    statusEl.textContent='Sync '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+    statusEl.className='sync-status success';
+    if(!silent){
+      const m=data.meta||{};
+      let msg=(m.total!==undefined?m.total:'?')+' Aktivitäten in Eingang';
+      if(m.overdue)msg+=' ('+m.overdue+' überfällig)';
+      toast(msg,'success');
+    }
+  } catch(err){
+    console.error('Sync error:',err);
+    statusEl.textContent='Sync fehlgeschlagen';statusEl.className='sync-status error';
+    if(!silent)toast('Sync fehlgeschlagen: '+err.message,'error');
+  } finally {
+    btn.classList.remove('syncing');btn.disabled=false;
+  }
+}
+
+// Pipedrive-Aufgaben suchen in ALLEN Listen + in Block-Items
+function findExistingPipedriveTask(externalId){
+  for(const key of ['inbox','topTasks','secondary','brainDump']){
+    const found=state[key].find(t=>t.source==='pipedrive'&&t.externalId===externalId);
+    if(found)return {task:found,listKey:key};
+  }
+  return null;
+}
+
+async function mergeIncoming(data){
+  const pipedrive=Array.isArray(data.pipedrive)?data.pipedrive:[];
+  const outlook=Array.isArray(data.outlook)?data.outlook:[];
+  const todo=Array.isArray(data.todo)?data.todo:[];
+
+  // Outlook-Kategorien global merken (für Dropdown im Block)
+  if(Array.isArray(data.outlookCategories)&&data.outlookCategories.length>0){
+    window._outlookCategories=data.outlookCategories;
+    try{await storageSet('timebox:outlookCategories',JSON.stringify(data.outlookCategories));}catch(e){}
+  }
+
+  // === PIPEDRIVE ===
+  const incomingPdIds=new Set(pipedrive.map(p=>p.id));
+
+  // Cleanup in allen Listen
+  ['inbox','topTasks','secondary','brainDump'].forEach(key=>{
+    state[key]=state[key].filter(t=>{
+      if(t.source!=='pipedrive')return true;
+      if(incomingPdIds.has(t.externalId))return true;
+      if(isCompletedToday(t))return true;
+      return false;
+    });
+  });
+
+  // Cleanup Block-Items
+  state.blocks.forEach(block=>{
+    if(!block.items)return;
+    block.items=block.items.filter(it=>{
+      if(it.source!=='pipedrive')return true;
+      if(incomingPdIds.has(it.externalId))return true;
+      if(it.completedAt&&it.completedAt.slice(0,10)===todayKey())return true;
+      return false;
+    });
+  });
+  state.blocks=state.blocks.filter(b=>!b.items||b.items.length>0||b.source==='outlook');
+
+  // Add/Update incoming → in INBOX (nur wenn noch nicht irgendwo vorhanden)
+  pipedrive.forEach(p=>{
+    const existing=findExistingPipedriveTask(p.id);
+    const typeMeta=getTypeMeta(p.type);
+    const displayTitle=buildPipedriveTitle(p);
+    if(existing){
+      // Update Felder, aber Liste/UI-Zustand bewahren
+      existing.task.text=displayTitle;
+      existing.task.due_date=p.due_date;
+      existing.task.urgency=p.urgency;
+      existing.task.type=p.type;
+      existing.task.color=typeMeta.defaultColor;
+      existing.task.meta={deal:p.deal_title,person:p.person_name,org:p.org_name,note:p.note};
+      // Auch in Block-Items aktualisieren, falls die Aufgabe geplant ist
+      state.blocks.forEach(block=>{
+        if(!block.items)return;
+        block.items.forEach(it=>{
+          if(it.source==='pipedrive'&&it.externalId===p.id){
+            it.text=displayTitle;
+            it.meta={deal:p.deal_title,person:p.person_name,org:p.org_name,note:p.note};
+          }
+        });
+        // Auch Block-Farbe updaten, falls der gesamte Block diese Pipedrive-Aktivität ist
+        if(block.source==='pipedrive'&&block.externalId===p.id){
+          block.color=typeMeta.defaultColor;
+        }
+      });
+    } else {
+      // Neu → in Inbox
+      state.inbox.push({
+        id:uid(),text:displayTitle,done:false,
+        color:typeMeta.defaultColor,scheduled:false,
+        source:'pipedrive',externalId:p.id,
+        type:p.type,due_date:p.due_date,urgency:p.urgency,
+        completedAt:null,
+        meta:{deal:p.deal_title,person:p.person_name,org:p.org_name,note:p.note}
+      });
+    }
+  });
+
+  // === TODO === wie Pipedrive: in Inbox laden, schon vorhandene aktualisieren
+  const incomingTdIds=new Set(todo.map(t=>t.id));
+
+  // Helper: To-Do-Task in allen Listen suchen
+  const findExistingTodoTask=(externalId)=>{
+    for(const key of ['inbox','topTasks','secondary','brainDump']){
+      const found=state[key].find(t=>t.source==='todo'&&t.externalId===externalId);
+      if(found)return {task:found,listKey:key};
+    }
+    return null;
+  };
+
+  // Cleanup: alte Todo-Tasks rauswerfen, die nicht mehr im Sync sind (außer heute erledigt)
+  ['inbox','topTasks','secondary','brainDump'].forEach(key=>{
+    state[key]=state[key].filter(t=>{
+      if(t.source!=='todo')return true;
+      if(incomingTdIds.has(t.externalId))return true;
+      if(isCompletedToday(t))return true;
+      return false;
+    });
+  });
+
+  // Block-Items aktualisieren
+  state.blocks.forEach(block=>{
+    if(!block.items)return;
+    block.items=block.items.filter(it=>{
+      if(it.source!=='todo')return true;
+      if(incomingTdIds.has(it.externalId))return true;
+      if(it.completedAt&&it.completedAt.slice(0,10)===todayKey())return true;
+      return false;
+    });
+  });
+  state.blocks=state.blocks.filter(b=>!b.items||b.items.length>0||b.source==='outlook');
+
+  // Add/Update aus Microsoft Planner
+  todo.forEach(t=>{
+    const existing=findExistingTodoTask(t.id);
+    const displayTitle=t.title||'Planner Task';
+
+    if(existing){
+      existing.task.text=displayTitle;
+      existing.task.due_date=t.due_date||null;
+      existing.task.urgency=t.urgency||(t.due_date?'upcoming':'someday');
+      existing.task.color='earn';
+    } else {
+      // Neu → in Inbox
+      state.inbox.push({
+        id:uid(),text:displayTitle,done:false,
+        color:'earn',scheduled:false,
+        source:'todo',externalId:t.id,
+        type:'task',due_date:t.due_date||null,urgency:t.urgency||(t.due_date?'upcoming':'someday'),
+        completedAt:null,
+        meta:{
+          source:'Microsoft Planner',
+          percentComplete:t.percentComplete,
+          priority:t.priority,
+          checklist:t.checklist
+        }
+      });
+    }
+  });
+
+  // === OUTLOOK === Termine als Locked Blocks pro Tag (Multi-Day)
+  // Gruppiere eingehende Termine nach Datum
+  const outlookByDate={};
+  outlook.forEach(o=>{
+    const d=o.date||currentDate;
+    if(!outlookByDate[d])outlookByDate[d]=[];
+    outlookByDate[d].push(o);
+  });
+
+  // Aktuelle Tage in den letzten/nächsten Tagen, deren State wir verwalten:
+  // wir gehen von -7 bis +30 ab heute durch und löschen alte Outlook-Blöcke ohne Match
+  const today=new Date(todayKey()+'T00:00:00');
+  const datesToProcess=new Set(Object.keys(outlookByDate));
+  // Auch Tage, die KEINE neuen Termine haben aber alte Outlook-Blöcke enthalten könnten
+  for(let d=-7;d<=30;d++){
+    const dt=new Date(today);dt.setDate(dt.getDate()+d);
+    datesToProcess.add(dateToKey(dt));
+  }
+
+  // Für jeden betroffenen Tag: State laden, Outlook-Blöcke updaten, speichern
+  for(const dateKey of datesToProcess){
+    let dayState;
+    let isCurrent=(dateKey===currentDate);
+    if(isCurrent){
+      dayState=state;
+    } else {
+      dayState=await loadDay(dateKey);
+    }
+
+    const events=outlookByDate[dateKey]||[];
+    const incomingIds=new Set(events.map(o=>o.id));
+
+    // Alte Outlook-Blöcke entfernen, die nicht mehr existieren
+    dayState.blocks=(dayState.blocks||[]).filter(b=>b.source!=='outlook'||incomingIds.has(b.externalId));
+
+    // Termine hinzufügen/aktualisieren
+    events.forEach(o=>{
+      const existing=dayState.blocks.find(b=>b.source==='outlook'&&b.externalId===o.id);
+      if(existing){
+        existing.title=o.title||'Termin';
+        existing.startMin=o.startMin;
+        existing.durationMin=o.durationMin;
+        existing.location=o.location||null;
+        existing.organizer=o.organizer||null;
+        existing.isOnline=!!o.isOnline;
+        existing.bodyPreview=o.bodyPreview||null;
+        existing.categories=o.categories||[];
+        existing.categoryName=o.categoryName||null;
+        existing.categoryHex=o.categoryHex||null;
+      } else {
+        dayState.blocks.push({
+          id:uid(),
+          title:o.title||'Termin',
+          type:'meeting',
+          startMin:o.startMin,
+          durationMin:o.durationMin,
+          color:'outlook',
+          source:'outlook',
+          externalId:o.id,
+          location:o.location||null,
+          organizer:o.organizer||null,
+          isOnline:!!o.isOnline,
+          bodyPreview:o.bodyPreview||null,
+          categories:o.categories||[],
+          categoryName:o.categoryName||null,
+          categoryHex:o.categoryHex||null,
+          locked:true,
+          items:[{id:uid(),text:o.title||'Termin',done:false,externalId:o.id,source:'outlook'}]
+        });
+      }
+    });
+
+    // Speichern (nur Tage außer dem aktuellen — der wird über scheduleSave gespeichert)
+    if(!isCurrent){
+      try{await storageSet(dayKey(dateKey),JSON.stringify(dayState));}catch(e){console.error('save failed for',dateKey,e);}
+    }
+  }
+}
+
+async function writeBack(data,action){
+  if(!config.webhookUrlWrite)return;
+  try {
+    await fetch(config.webhookUrlWrite,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:action||'mark_done',source:data.source,externalId:data.externalId,meta:data.meta||{}})
+    });
+  } catch(err){toast('Schreib-Sync fehlgeschlagen','error');}
+}
+
+async function exportAllBlocks(){
+  if(!config.webhookUrlExport){
+    toast('Export-Webhook-URL nicht konfiguriert (siehe Einstellungen)','error');
+    showSettings();
+    return;
+  }
+
+  // Drei Kategorien:
+  const toCreate=state.blocks.filter(b=>!b.locked&&!b.exportedToCal);
+  const toUpdate=state.blocks.filter(b=>!b.locked&&b.exportedToCal&&b.dirtyForCal&&b.calEventId);
+  const toDelete=Array.isArray(state.deletedCalEvents)?state.deletedCalEvents.slice():[];
+  const totalActions=toCreate.length+toUpdate.length+toDelete.length;
+
+  if(totalActions===0){
+    toast('Alles ist bereits synchron mit dem Kalender','success');
+    return;
+  }
+
+  const btn=document.querySelector('.timeline-export-btn');
+  const origText=btn?btn.innerHTML:'';
+  if(btn){btn.disabled=true;btn.innerHTML='⏳ Synchronisiere…';}
+
+  let success=0,failed=0;
+
+  // 1. CREATE
+  for(const block of toCreate){
+    try {
+      const data=await sendBlockAction('create',block);
+      block.exportedToCal=new Date().toISOString();
+      block.calEventId=data.eventId||null;
+      block.dirtyForCal=false;
+      success++;
+    } catch(err){
+      console.error('Create-Fehler:',block.id,err);
+      failed++;
+    }
+  }
+
+  // 2. UPDATE
+  for(const block of toUpdate){
+    try {
+      const data=await sendBlockAction('update',block);
+      block.exportedToCal=new Date().toISOString();
+      // calEventId nur überschreiben falls Workflow eine neue ID liefert
+      if(data&&data.eventId)block.calEventId=data.eventId;
+      block.dirtyForCal=false;
+      success++;
+    } catch(err){
+      console.error('Update-Fehler:',block.id,err);
+      failed++;
+    }
+  }
+
+  // 3. DELETE
+  const successfullyDeleted=[];
+  for(const evt of toDelete){
+    try {
+      await sendBlockAction('delete',null,evt.eventId);
+      successfullyDeleted.push(evt.eventId);
+      success++;
+    } catch(err){
+      console.error('Delete-Fehler:',evt.eventId,err);
+      failed++;
+    }
+  }
+  // Nur erfolgreich gelöschte aus der Queue entfernen
+  if(successfullyDeleted.length>0){
+    state.deletedCalEvents=(state.deletedCalEvents||[]).filter(
+      evt=>!successfullyDeleted.includes(evt.eventId)
+    );
+  }
+
+  scheduleSave();render();
+
+  if(failed===0){
+    toast(success+' Aktion'+(success===1?'':'en')+' im Kalender ausgeführt ✓','success');
+  } else {
+    toast(success+' erfolgreich, '+failed+' fehlgeschlagen','error');
+  }
+}
+
+// Einzelne Aktion an n8n senden (create/update/delete)
+async function sendBlockAction(action,block,deleteEventId){
+  let payload;
+  if(action==='delete'){
+    payload={action:'delete',eventId:deleteEventId};
+  } else {
+    const items=block.items||[];
+    const isBatch=items.length>1;
+    const typeMeta=getTypeMeta(block.type);
+    let title;
+    if(isBatch)title=typeMeta.batchLabel+' ('+items.length+'×)';
+    else if(items.length===1)title=items[0].text;
+    else title=block.title;
+
+    payload={
+      action:action, // 'create' oder 'update'
+      eventId:action==='update'?block.calEventId:null,
+      blockId:block.id,
+      title:title,
+      type:block.type,
+      date:currentDate,
+      startMin:block.startMin,
+      durationMin:block.durationMin,
+      color:block.color||null,
+      outlookCategory:block.outlookCategory||null,
+      items:items.map(it=>({text:it.text,done:!!it.done})),
+      notes:''
+    };
+  }
+
+  const res=await fetch(config.webhookUrlExport,{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)
+  });
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  return await res.json();
+}
+
+async function exportBlockToCalendar(block){
+  if(!config.webhookUrlExport){
+    toast('Export-Webhook-URL nicht konfiguriert (siehe Einstellungen)','error');
+    showSettings();
+    return;
+  }
+  if(block.exportedToCal){
+    if(!confirm('Block wurde bereits gesendet. Erneut senden?'))return;
+  }
+  try {
+    const items=block.items||[];
+    const isBatch=items.length>1;
+    const typeMeta=getTypeMeta(block.type);
+    let title;
+    if(isBatch)title=typeMeta.batchLabel+' ('+items.length+'×)';
+    else if(items.length===1)title=items[0].text;
+    else title=block.title;
+
+    const payload={
+      blockId:block.id,
+      title:title,
+      type:block.type,
+      date:currentDate,
+      startMin:block.startMin,
+      durationMin:block.durationMin,
+      items:items.map(it=>({text:it.text,done:!!it.done})),
+      notes:''
+    };
+
+    const res=await fetch(config.webhookUrlExport,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const data=await res.json();
+
+    block.exportedToCal=new Date().toISOString();
+    block.calEventId=data.eventId||null;
+    scheduleSave();render();
+    toast('In Kalender gesendet ✓','success');
+  } catch(err){
+    console.error('Export error:',err);
+    toast('Export fehlgeschlagen: '+err.message,'error');
+  }
+}
+
+function toast(msg,type){
+  const t=document.createElement('div');
+  t.className='toast'+(type?' '+type:'');t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),3500);
+}
+
+// =====================================================
+// RITUALS (Morgen / Abend)
+// =====================================================
+const RITUAL_DEFS = {
+  morning: {
+    icon: '✨',
+    title: 'Morgen-Ritual',
+    intro: 'Drei Atemzüge. Dann starte mit Klarheit in den Tag.',
+    sections: [
+      { key:'gratitude', cls:'gratitude', emoji:'🙏', title:'Dankbarkeit', hint:'Wofür bist du gerade dankbar? Klein oder groß.' },
+      { key:'why',       cls:'why',       emoji:'🎯', title:'Warum mache ich das?', hint:'Drei Gründe, warum dein Tag heute Sinn hat.' },
+      { key:'goals',     cls:'goals',     emoji:'🚀', title:'Ziele für heute',       hint:'Was willst du heute konkret erreichen?' },
+    ]
+  },
+  evening: {
+    icon: '🌙',
+    title: 'Abend-Ritual',
+    intro: 'Tag würdigen. Dann loslassen.',
+    sections: [
+      { key:'gratitude',    cls:'gratitude', emoji:'🙏', title:'Dankbarkeit',       hint:'Wofür bist du heute dankbar?' },
+      { key:'goalsReached', cls:'reached',   emoji:'✅', title:'Ziele erreicht?',    hint:'Welche Ziele hast du heute geschafft?' },
+      { key:'learned',      cls:'learned',   emoji:'💡', title:'Was habe ich gelernt?', hint:'Erkenntnisse, Beobachtungen, Aha-Momente.' },
+    ]
+  }
+};
+
+async function loadRitualHistory(type, daysBack=3){
+  const result=[];
+  const today=new Date(currentDate+'T00:00');
+  for(let i=1;i<=daysBack;i++){
+    const d=new Date(today);
+    d.setDate(d.getDate()-i);
+    const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const raw=await storageGet(dayKey(key));
+    if(raw){
+      try {
+        const day=JSON.parse(raw);
+        const ritual=type==='morning'?day.morningRitual:day.eveningRitual;
+        if(ritual&&isRitualFilled(ritual)){
+          result.push({date:key,ritual});
+        }
+      } catch(e){}
+    }
+  }
+  return result;
+}
+
+async function showRitualModal(type, isAutoOpen=false){
+  const def=RITUAL_DEFS[type];
+  const ritual=type==='morning'?state.morningRitual:state.eveningRitual;
+  const history=await loadRitualHistory(type);
+
+  const overlay=document.createElement('div');
+  overlay.className='modal-overlay';
+
+  // History-HTML
+  let historyHtml='<h3>📜 Letzte 3 Tage</h3>';
+  if(history.length===0){
+    historyHtml+='<div class="ritual-history-empty">Noch keine Einträge der letzten Tage</div>';
+  } else {
+    history.forEach(h=>{
+      const dt=new Date(h.date+'T00:00');
+      const dateStr=dt.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'});
+      let sectionsHtml='';
+      def.sections.forEach(sec=>{
+        const items=(h.ritual[sec.key]||[]).filter(v=>v&&v.trim());
+        if(items.length===0)return;
+        sectionsHtml+='<div class="ritual-history-section">';
+        sectionsHtml+='<div class="ritual-history-label">'+sec.emoji+' '+sec.title+'</div>';
+        items.forEach(it=>{
+          sectionsHtml+='<div class="ritual-history-item">· '+escapeHtml(it)+'</div>';
+        });
+        sectionsHtml+='</div>';
+      });
+      historyHtml+='<div class="ritual-history-day"><div class="ritual-history-date">'+dateStr+'</div>'+sectionsHtml+'</div>';
+    });
+  }
+
+  // Sections-HTML
+  let sectionsHtml='';
+  def.sections.forEach(sec=>{
+    const values=ritual[sec.key]||['','',''];
+    let inputs='';
+    for(let i=0;i<3;i++){
+      const val=escapeAttr(values[i]||'');
+      inputs+='<div class="ritual-input-row"><div class="ritual-num">'+(i+1)+'</div><input type="text" class="ritual-input" data-section="'+sec.key+'" data-index="'+i+'" value="'+val+'" placeholder="…"></div>';
+    }
+    sectionsHtml+='<div class="ritual-section '+sec.cls+'"><h3>'+sec.emoji+' '+sec.title+'</h3><div class="section-hint">'+sec.hint+'</div>'+inputs+'</div>';
+  });
+
+  overlay.innerHTML=
+    '<div class="ritual-modal">'+
+      '<div class="ritual-history">'+historyHtml+'</div>'+
+      '<div class="ritual-content">'+
+        '<div class="ritual-content-header">'+
+          '<h2>'+def.icon+' '+def.title+'</h2>'+
+          '<p>'+def.intro+'</p>'+
+        '</div>'+
+        '<div class="ritual-content-body">'+
+          sectionsHtml+
+        '</div>'+
+        '<div class="ritual-content-footer">'+
+          (isAutoOpen?'<button class="modal-btn" id="ritualLater">Später</button>':'<button class="modal-btn" id="ritualClose">Schließen</button>')+
+          '<button class="modal-btn primary" id="ritualSave">Speichern</button>'+
+        '</div>'+
+      '</div>'+
+    '</div>';
+
+  document.body.appendChild(overlay);
+
+  // Live-Save bei jeder Eingabe
+  overlay.querySelectorAll('.ritual-input').forEach(inp=>{
+    inp.addEventListener('input',()=>{
+      const sec=inp.dataset.section;
+      const idx=parseInt(inp.dataset.index,10);
+      if(!ritual[sec])ritual[sec]=['','',''];
+      ritual[sec][idx]=inp.value;
+      scheduleSave();
+    });
+  });
+
+  const closer=()=>{overlay.remove();renderModeAndPhase();renderReflection();};
+  if(overlay.querySelector('#ritualClose'))overlay.querySelector('#ritualClose').onclick=closer;
+  if(overlay.querySelector('#ritualLater'))overlay.querySelector('#ritualLater').onclick=closer;
+  overlay.querySelector('#ritualSave').onclick=()=>{
+    saveDayNow();
+    closer();
+    toast(def.title+' gespeichert','success');
+  };
+}
+
+function escapeHtml(s){
+  return String(s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+}
+function escapeAttr(s){
+  return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function showSettings(){
+  const overlay=document.createElement('div');overlay.className='modal-overlay';
+  overlay.innerHTML=
+    '<div class="modal">'+
+    '<h2>Einstellungen</h2>'+
+    '<p>n8n-Webhook-URLs für die Synchronisation.</p>'+
+    '<label>Webhook-URL (GET) – Daten holen</label>'+
+    '<input type="url" id="cfgGet" placeholder="https://n8n.deine-domain.de/webhook/timebox-get" value="'+(config.webhookUrlGet||'')+'">'+
+    '<label>Webhook-URL (POST) – Erledigt zurückmelden (optional)</label>'+
+    '<input type="url" id="cfgWrite" placeholder="https://n8n.deine-domain.de/webhook/timebox-write" value="'+(config.webhookUrlWrite||'')+'">'+
+    '<label>Webhook-URL (POST) – Block in Kalender exportieren</label>'+
+    '<input type="url" id="cfgExport" placeholder="https://n8n.deine-domain.de/webhook/timebox-export" value="'+(config.webhookUrlExport||'')+'">'+
+    '<div class="modal-checkbox-row">'+
+      '<input type="checkbox" id="cfgAuto"'+(config.autoSync?' checked':'')+'>'+
+      '<label for="cfgAuto" style="margin:0; text-transform:none; letter-spacing:0; font-weight:400;">Auto-Sync beim Öffnen</label>'+
+    '</div>'+
+    '<div class="modal-checkbox-row">'+
+      '<input type="checkbox" id="cfgBi"'+(config.biDirectional?' checked':'')+'>'+
+      '<label for="cfgBi" style="margin:0; text-transform:none; letter-spacing:0; font-weight:400;">Bidirektional: Erledigt zurück an Pipedrive</label>'+
+    '</div>'+
+    '<div class="modal-divider">'+
+      '<label>Account & Cloud</label>'+
+      (currentUser?'<div style="font-size:12px;color:#666;margin-bottom:10px;">Eingeloggt als: <strong>'+currentUser.email+'</strong></div>':'')+
+      '<button class="modal-cleanup-btn" id="migrateBtn" style="margin-bottom:8px"><span>☁️ Lokale Daten in Cloud hochladen</span><small>Migriert alle vorhandenen localStorage-Daten in Supabase. Einmalig ausführen.</small></button>'+
+      '<button class="modal-cleanup-btn" id="logoutBtn"><span>🚪 Abmelden</span><small>Beendet die Sitzung. Lokal gecachte Daten bleiben bis zum nächsten Login.</small></button>'+
+    '</div>'+
+    '<div class="modal-divider">'+
+      '<label>Aufräumen</label>'+
+      '<button class="modal-cleanup-btn" id="fixColors" style="margin-bottom:8px"><span>🎨 Pipedrive-Farben reparieren</span><small>Setzt alle Pipedrive-Aufgaben &amp; Blöcke auf EARN (braun) zurück.</small></button>'+
+      '<button class="modal-cleanup-btn" id="cleanupPd"><span>🗑 Alle Pipedrive-Daten zurücksetzen</span><small>Entfernt alle 💼-Tasks aus allen Spalten und Blöcken.</small></button>'+
+    '</div>'+
+    '<div class="modal-actions">'+
+      '<button class="modal-btn" id="cfgCancel">Abbrechen</button>'+
+      '<button class="modal-btn primary" id="cfgSave">Speichern</button>'+
+    '</div>'+
+    '</div>';
+  document.body.appendChild(overlay);
+  overlay.querySelector('#cfgCancel').onclick=()=>overlay.remove();
+  // Cloud-Buttons
+  const migBtn=overlay.querySelector('#migrateBtn');
+  if(migBtn)migBtn.onclick=async()=>{
+    if(!confirm('Alle lokalen Daten jetzt in die Cloud hochladen?\n\nVorhandene Cloud-Daten mit gleichen Keys werden überschrieben.'))return;
+    overlay.remove();
+    await migrateLocalToSupabase();
+  };
+  const logoutBtn=overlay.querySelector('#logoutBtn');
+  if(logoutBtn)logoutBtn.onclick=async()=>{
+    if(!confirm('Wirklich abmelden?'))return;
+    if(sb){await sb.auth.signOut();}
+    location.reload();
+  };
+  overlay.querySelector('#fixColors').onclick=()=>{
+    let n=0;
+    ['inbox','topTasks','secondary','brainDump'].forEach(key=>{
+      state[key].forEach(t=>{
+        if(t.source==='pipedrive'&&t.color!=='earn'){t.color='earn';n++;}
+      });
+    });
+    state.blocks.forEach(b=>{
+      if(b.source==='pipedrive'&&b.color!=='earn'){b.color='earn';n++;return;}
+      if(!b.items)return;
+      const allPd=b.items.length>0&&b.items.every(it=>it.source==='pipedrive');
+      if(allPd&&b.color!=='earn'){b.color='earn';n++;}
+    });
+    saveDayNow();render();
+    toast(n+' Farben auf EARN korrigiert','success');
+    overlay.remove();
+  };
+  overlay.querySelector('#cleanupPd').onclick=()=>{
+    if(confirm('Alle Pipedrive-Daten aus der App entfernen?')){
+      const removed=purgeAllFromSource('pipedrive');
+      scheduleSave();render();
+      toast(removed+' Pipedrive-Einträge entfernt','success');
+      overlay.remove();
+    }
+  };
+  overlay.querySelector('#cfgSave').onclick=async()=>{
+    config.webhookUrlGet=overlay.querySelector('#cfgGet').value.trim();
+    config.webhookUrlWrite=overlay.querySelector('#cfgWrite').value.trim();
+    config.webhookUrlExport=overlay.querySelector('#cfgExport').value.trim();
+    config.autoSync=overlay.querySelector('#cfgAuto').checked;
+    config.biDirectional=overlay.querySelector('#cfgBi').checked;
+    await saveConfig();overlay.remove();
+    toast('Einstellungen gespeichert','success');
+  };
+}
+
+// === Event Bindings ===
+// mitInput entfernt
+document.getElementById('dateInput').addEventListener('change',async e=>{
+  currentDate=e.target.value;state=await loadDay(currentDate);render();
+});
+document.querySelectorAll('.mode-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{state.mode=btn.dataset.mode;scheduleSave();render();});
+});
+document.getElementById('morningRitualBtn').onclick=()=>showRitualModal('morning');
+document.getElementById('eveningRitualBtn').onclick=()=>showRitualModal('evening');
+document.getElementById('printBtn').onclick=()=>window.print();
+document.getElementById('settingsBtn').onclick=showSettings;
+document.getElementById('syncBtn').onclick=()=>performSync(false);
+document.getElementById('resetBtn').onclick=()=>{
+  if(confirm('Tag wirklich komplett zurücksetzen?')){
+    state=emptyDay();scheduleSave();render();
+  }
+};
+setInterval(()=>{if(currentDate===todayKey()&&state.mode==='plan')render();},60000);
+
+// ===== Setup & Login Screens =====
+
+function showSetupScreen(){
+  document.body.innerHTML = `
+    <div style="max-width:560px;margin:80px auto;padding:32px;font-family:system-ui,-apple-system,sans-serif;background:white;border:1px solid #ddd;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.08);">
+      <h1 style="margin:0 0 8px 0;font-size:22px;color:#1f2d24;">GLIDE Timebox – Setup</h1>
+      <p style="color:#666;margin:0 0 24px 0;font-size:14px;">Trage deine Supabase-Zugangsdaten ein. Diese werden nur lokal in deinem Browser gespeichert.</p>
+      <label style="display:block;font-size:13px;color:#444;margin-bottom:6px;">Project URL</label>
+      <input id="setupUrl" type="url" placeholder="https://abcdef.supabase.co" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:5px;font-size:14px;margin-bottom:16px;" />
+      <label style="display:block;font-size:13px;color:#444;margin-bottom:6px;">anon (publishable) Key</label>
+      <input id="setupKey" type="text" placeholder="sb_publishable_..." style="width:100%;padding:10px;border:1px solid #ccc;border-radius:5px;font-size:14px;margin-bottom:24px;font-family:monospace;" />
+      <button id="setupSave" style="background:#4ea888;color:white;border:none;padding:11px 22px;border-radius:5px;cursor:pointer;font-size:14px;font-weight:600;">Speichern & weiter</button>
+      <p style="margin-top:24px;font-size:12px;color:#888;">Beide Werte findest du in Supabase unter: Project Settings → API</p>
+    </div>
+  `;
+  document.getElementById('setupSave').onclick = ()=>{
+    const url = document.getElementById('setupUrl').value.trim();
+    const key = document.getElementById('setupKey').value.trim();
+    if(!url || !key){alert('Bitte beide Felder ausfüllen');return;}
+    saveSupabaseConfig({url, anonKey: key});
+    location.reload();
+  };
+}
+
+function showLoginScreen(){
+  document.body.innerHTML = `
+    <div style="max-width:480px;margin:80px auto;padding:32px;font-family:system-ui,-apple-system,sans-serif;background:white;border:1px solid #ddd;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.08);">
+      <h1 style="margin:0 0 8px 0;font-size:22px;color:#1f2d24;">GLIDE Timebox</h1>
+      <p style="color:#666;margin:0 0 24px 0;font-size:14px;">Trage deine E-Mail ein, du bekommst einen Login-Link zugeschickt.</p>
+      <input id="loginEmail" type="email" placeholder="deine@email.com" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:5px;font-size:14px;margin-bottom:14px;" />
+      <button id="loginSend" style="background:#4ea888;color:white;border:none;padding:11px 22px;border-radius:5px;cursor:pointer;font-size:14px;font-weight:600;width:100%;">Magic Link senden</button>
+      <p id="loginMsg" style="margin-top:18px;font-size:13px;color:#1f2d24;min-height:18px;"></p>
+      <hr style="margin:28px 0;border:none;border-top:1px solid #eee;" />
+      <button id="loginReset" style="background:none;color:#888;border:none;cursor:pointer;font-size:12px;text-decoration:underline;">Supabase-Setup zurücksetzen</button>
+    </div>
+  `;
+  document.getElementById('loginSend').onclick = async ()=>{
+    const email = document.getElementById('loginEmail').value.trim();
+    if(!email){return;}
+    const msg = document.getElementById('loginMsg');
+    msg.textContent = 'Sende Link...';
+    try {
+      // Redirect-URL muss eine valide HTTP(S)-URL sein
+      let redirectUrl = window.location.href.split('#')[0].split('?')[0];
+      if(!redirectUrl.startsWith('http')){
+        msg.textContent = 'Diese App muss über http(s):// oder lokale Datei geöffnet werden, nicht im Preview.';
+        msg.style.color='#c0392b';
+        return;
+      }
+      const { error } = await sb.auth.signInWithOtp({
+        email: email,
+        options: { emailRedirectTo: redirectUrl }
+      });
+      if(error){msg.textContent = 'Fehler: '+error.message;msg.style.color='#c0392b';}
+      else {msg.textContent = '✓ Link gesendet! Check dein Postfach (auch Spam).';msg.style.color='#4ea888';}
+    } catch(e){msg.textContent = 'Fehler: '+e.message;msg.style.color='#c0392b';}
+  };
+  document.getElementById('loginReset').onclick = ()=>{
+    if(confirm('Supabase-Setup zurücksetzen? (lokale Daten bleiben erhalten)')){
+      localStorage.removeItem(SUPABASE_CONFIG_KEY);
+      location.reload();
+    }
+  };
+}
+
+// === Init ===
+(async function init(){
+  // 1. Supabase initialisieren (falls Config vorhanden)
+  const supaReady = initSupabase();
+  if(!supaReady){
+    showSetupScreen();
+    return;
+  }
+  // 2. Auth-Status checken
+  const user = await checkAuth();
+  if(!user){
+    showLoginScreen();
+    return;
+  }
+  // Eingeloggt – App normal starten
+  config=await loadConfig();state=await loadDay(currentDate);
+  // Outlook-Kategorien aus Storage laden (für Dropdown)
+  try{
+    const cached=await storageGet('timebox:outlookCategories');
+    if(cached)window._outlookCategories=JSON.parse(cached);
+  }catch(e){}
+  if(!state.mode)state.mode='sort';
+  if(!state.inbox)state.inbox=[];
+  if(!state.morningRitual)state.morningRitual={gratitude:['','',''],why:['','',''],goals:['','','']};
+  if(!state.eveningRitual)state.eveningRitual={gratitude:['','',''],goalsReached:['','',''],learned:['','','']};
+
+  // Migration: alte topTasks mit Pipedrive in Inbox verschieben
+  // Nur einmalig: alle Pipedrive-Tasks aus topTasks → inbox
+  // (User soll von vorne sortieren können)
+  // ABER: nur wenn inbox leer ist (Indiz für erste Migration)
+  if(state.inbox.length===0&&state.topTasks.some(t=>t.source==='pipedrive')){
+    const moved=state.topTasks.filter(t=>t.source==='pipedrive');
+    state.topTasks=state.topTasks.filter(t=>t.source!=='pipedrive');
+    state.inbox.push(...moved);
+  }
+
+  state.blocks.forEach(b=>{
+    if(!b.items)b.items=[{id:uid(),text:b.title,done:false,sourceListKey:b.sourceListKey,sourceId:b.sourceId,externalId:b.externalId,source:b.source}];
+    if(!b.type)b.type='task';
+  });
+  ['inbox','topTasks','secondary','brainDump'].forEach(key=>{
+    state[key].forEach(t=>{if(t.done&&!t.completedAt)t.completedAt=new Date().toISOString();});
+  });
+
+  // === IMMER: alle Pipedrive-Aufgaben/Blöcke auf EARN sicherstellen ===
+  // (Sicherheit gegen alte Defaults, läuft bei jedem Init)
+  let migrationChanged=false;
+  ['inbox','topTasks','secondary','brainDump'].forEach(key=>{
+    state[key].forEach(t=>{
+      if(t.source==='pipedrive'&&t.color!=='earn'){t.color='earn';migrationChanged=true;}
+    });
+  });
+  state.blocks.forEach(b=>{
+    if(b.source==='pipedrive'&&b.color!=='earn'){b.color='earn';migrationChanged=true;return;}
+    if(!b.items)return;
+    const allPd=b.items.every(it=>it.source==='pipedrive');
+    if(allPd&&b.items.length>0&&b.color!=='earn'){b.color='earn';migrationChanged=true;}
+  });
+  if(migrationChanged){
+    await saveDayNow();
+    console.log('[Migration] Pipedrive-Farben auf EARN gesetzt');
+  }
+
+  render();
+  if(config.autoSync&&config.webhookUrlGet)setTimeout(()=>performSync(true),500);
+  // Morgen-Ritual automatisch zeigen, wenn heute noch nicht angezeigt
+  if(currentDate===todayKey()&&!state.morningPromptShown){
+    setTimeout(()=>{
+      showRitualModal('morning',true);
+      state.morningPromptShown=true;
+      scheduleSave();
+    },800);
+  }
+})();
+</script>
+</body>
+</html>
