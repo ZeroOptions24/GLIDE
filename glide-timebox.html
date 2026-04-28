@@ -1,0 +1,1010 @@
+<div id="root"></div>
+
+<style>
+  :root {
+    --bg: #faf9f6;
+    --paper: #ffffff;
+    --ink: #2a2a2a;
+    --ink-soft: #6b6b6b;
+    --line: #e8e4dc;
+    --line-strong: #c9c2b3;
+    --accent: #8b7355;
+    --g-give: #c89f5c;
+    --g-love: #d97a7a;
+    --g-inner: #7ba087;
+    --g-drive: #5b8ca8;
+    --g-earn: #a08562;
+    --hover: #f5f1ea;
+    --shadow: 0 1px 3px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.06);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    min-height: 100vh;
+    padding: 24px 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 18px;
+    margin-bottom: 16px;
+    background: var(--paper);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .topbar h1 {
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+  }
+  .topbar h1 span { color: var(--accent); font-weight: 700; }
+  .topbar-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .date-input {
+    border: 1px solid var(--line);
+    background: var(--bg);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--ink);
+    font-family: inherit;
+  }
+  .phase-toggle {
+    display: flex;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .phase-btn {
+    background: var(--paper);
+    border: none;
+    padding: 6px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    color: var(--ink-soft);
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .phase-btn.active {
+    background: var(--accent);
+    color: white;
+  }
+  .icon-btn {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--ink-soft);
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .icon-btn:hover { background: var(--hover); color: var(--ink); }
+
+  /* PAPER */
+  .paper {
+    background: var(--paper);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 32px;
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 28px;
+    min-height: 1180px;
+  }
+
+  @media (max-width: 820px) {
+    .paper { grid-template-columns: 1fr; padding: 20px; }
+  }
+
+  /* HEADER ON PAPER */
+  .paper-header {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 14px;
+    margin-bottom: 6px;
+  }
+  .title-block h2 {
+    font-size: 32px;
+    font-weight: 300;
+    letter-spacing: -0.5px;
+    line-height: 1;
+  }
+  .title-block .subtitle {
+    font-size: 11px;
+    color: var(--ink-soft);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+  .glide-bar {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .glide-pill {
+    font-size: 9px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: white;
+  }
+
+  .mit-block {
+    text-align: right;
+    max-width: 320px;
+    width: 100%;
+  }
+  .mit-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .mit-input {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid var(--line-strong);
+    padding: 4px 0;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    text-align: right;
+    background: transparent;
+    outline: none;
+  }
+  .mit-input:focus { border-bottom-color: var(--accent); }
+
+  /* LEFT COLUMN */
+  .left-col { display: flex; flex-direction: column; gap: 22px; }
+
+  .section-title {
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 3px;
+    font-weight: 700;
+    padding: 6px 0;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+    margin-bottom: 8px;
+  }
+  .section-hint {
+    font-size: 9px;
+    color: var(--ink-soft);
+    text-align: center;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  .task-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .task-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    transition: all 0.15s;
+    cursor: grab;
+  }
+  .task-item:hover { background: var(--hover); border-color: var(--line); }
+  .task-item.dragging { opacity: 0.4; }
+  .task-item.scheduled { opacity: 0.45; }
+  .task-item.scheduled .task-text { text-decoration: line-through; }
+
+  .task-checkbox {
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 3px;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: var(--accent);
+  }
+  .task-checkbox.checked { background: var(--accent); border-color: var(--accent); color: white; }
+
+  .task-color {
+    width: 4px;
+    height: 16px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .task-text {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    outline: none;
+    border-bottom: 1px dashed transparent;
+    padding: 2px 0;
+  }
+  .task-text:focus { border-bottom-color: var(--line-strong); }
+
+  .task-delete {
+    opacity: 0;
+    background: none;
+    border: none;
+    color: var(--ink-soft);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 4px;
+  }
+  .task-item:hover .task-delete { opacity: 1; }
+
+  .add-task-btn {
+    background: none;
+    border: 1px dashed var(--line-strong);
+    border-radius: 6px;
+    padding: 6px;
+    color: var(--ink-soft);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .add-task-btn:hover { background: var(--hover); color: var(--ink); border-color: var(--accent); }
+
+  .brain-dump {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px;
+    min-height: 140px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: repeating-linear-gradient(
+      transparent,
+      transparent 23px,
+      var(--line) 23px,
+      var(--line) 24px
+    );
+  }
+
+  /* TIMELINE */
+  .right-col {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .timeline {
+    position: relative;
+    border-left: 1px solid var(--line);
+    margin-left: 50px;
+  }
+
+  .hour-row {
+    position: relative;
+    height: 48px;
+    border-bottom: 1px solid var(--line);
+  }
+  .hour-row.half {
+    border-bottom: 1px dashed var(--line);
+    height: 24px;
+  }
+
+  .hour-label {
+    position: absolute;
+    left: -50px;
+    top: -8px;
+    width: 44px;
+    font-size: 10px;
+    color: var(--ink-soft);
+    text-align: right;
+    letter-spacing: 0.5px;
+  }
+  .hour-label.minor { color: #c0bba8; font-size: 9px; }
+
+  .now-line {
+    position: absolute;
+    left: -8px;
+    right: 0;
+    height: 2px;
+    background: #d97a7a;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .now-line::before {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #d97a7a;
+  }
+
+  .drop-zone {
+    position: absolute;
+    left: 0;
+    right: 8px;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+  }
+  .drop-zone.drag-over {
+    background: rgba(139, 115, 85, 0.08);
+    border-radius: 4px;
+  }
+
+  .time-block {
+    position: absolute;
+    left: 4px;
+    right: 12px;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: white;
+    font-weight: 500;
+    cursor: grab;
+    z-index: 3;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    user-select: none;
+    transition: box-shadow 0.15s;
+  }
+  .time-block:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+  .time-block.dragging { opacity: 0.5; }
+
+  .block-time { font-size: 9px; opacity: 0.85; letter-spacing: 0.5px; }
+  .block-title { font-size: 12px; line-height: 1.3; margin-top: 1px; }
+
+  .resize-handle {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 6px;
+    cursor: ns-resize;
+    background: rgba(255,255,255,0.15);
+  }
+  .resize-handle:hover { background: rgba(255,255,255,0.4); }
+
+  .block-delete {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: white;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 10px;
+    display: none;
+  }
+  .time-block:hover .block-delete { display: block; }
+
+  /* REFLECTION */
+  .reflection {
+    grid-column: 1 / -1;
+    margin-top: 16px;
+    padding-top: 18px;
+    border-top: 2px solid var(--ink);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 700px) {
+    .reflection { grid-template-columns: 1fr; }
+  }
+  .reflect-box h3 {
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  .reflect-box textarea {
+    width: 100%;
+    min-height: 70px;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    resize: none;
+    outline: none;
+    line-height: 22px;
+    background: repeating-linear-gradient(
+      transparent,
+      transparent 21px,
+      var(--line) 21px,
+      var(--line) 22px
+    );
+  }
+
+  /* COLOR PICKER popup on tasks */
+  .color-picker-pop {
+    position: absolute;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 4px;
+    display: flex;
+    gap: 3px;
+    box-shadow: var(--shadow);
+    z-index: 50;
+  }
+  .color-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    cursor: pointer;
+    border: 1px solid rgba(0,0,0,0.1);
+  }
+
+  /* GLIDE legend */
+  .glide-legend {
+    margin-top: 16px;
+    padding: 10px;
+    background: var(--bg);
+    border-radius: 6px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    font-size: 9px;
+  }
+  .glide-item {
+    text-align: center;
+    padding: 4px;
+    border-radius: 4px;
+    color: white;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+
+  .footer-note {
+    text-align: center;
+    margin-top: 16px;
+    font-size: 11px;
+    color: var(--ink-soft);
+    font-style: italic;
+  }
+
+  /* Print */
+  @media print {
+    body { background: white; padding: 0; }
+    .topbar, .add-task-btn, .task-delete, .block-delete, .resize-handle { display: none !important; }
+    .paper { box-shadow: none; }
+  }
+</style>
+
+<script type="text/babel" data-presets="react,env">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ---------- Constants ----------
+const HOUR_HEIGHT = 48; // px per hour
+const START_HOUR = 5;
+const END_HOUR = 23;
+const HOURS = Array.from({length: END_HOUR - START_HOUR + 1}, (_, i) => START_HOUR + i);
+
+const COLORS = {
+  give:   { bg: '#c89f5c', label: 'GIVE',  desc: 'Helfen' },
+  love:   { bg: '#d97a7a', label: 'LOVE',  desc: 'Familie' },
+  inner:  { bg: '#7ba087', label: 'INNER', desc: 'Balance' },
+  drive:  { bg: '#5b8ca8', label: 'DRIVE', desc: 'Passion' },
+  earn:   { bg: '#a08562', label: 'EARN',  desc: 'Business' },
+};
+const COLOR_KEYS = Object.keys(COLORS);
+
+// ---------- Storage helpers ----------
+const todayKey = () => {
+  const d = new Date();
+  return d.toISOString().slice(0, 10);
+};
+
+const dayKey = (dateStr) => `timebox:day:${dateStr}`;
+
+const emptyDay = () => ({
+  mit: '',
+  topTasks:    [{id: 't1', text: '', done: false, color: 'drive', scheduled: false}, {id:'t2',text:'',done:false,color:'drive',scheduled:false}, {id:'t3',text:'',done:false,color:'drive',scheduled:false}],
+  secondary:   [{id: 's1', text: '', done: false, color: 'earn', scheduled: false}, {id:'s2',text:'',done:false,color:'earn',scheduled:false}, {id:'s3',text:'',done:false,color:'earn',scheduled:false}],
+  brainDump:   [],
+  blocks:      [],
+  reflect:     { good: '', tomorrow: '', top3: '' },
+  phase:       'evening',
+});
+
+async function loadDay(dateStr) {
+  try {
+    const r = await window.storage.get(dayKey(dateStr));
+    if (r && r.value) return JSON.parse(r.value);
+  } catch (e) { /* empty */ }
+  return emptyDay();
+}
+
+async function saveDay(dateStr, data) {
+  try {
+    await window.storage.set(dayKey(dateStr), JSON.stringify(data));
+  } catch (e) {
+    console.error('Save failed', e);
+  }
+}
+
+// debounce
+function useDebounced(value, delay) {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return v;
+}
+
+// ---------- Time helpers ----------
+const minutesToY = (mins) => ((mins - START_HOUR * 60) / 60) * HOUR_HEIGHT;
+const yToMinutes = (y) => Math.round((y / HOUR_HEIGHT) * 60 / 15) * 15 + START_HOUR * 60;
+const fmtTime = (mins) => {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+};
+
+// ---------- App ----------
+function App() {
+  const [date, setDate] = useState(todayKey());
+  const [data, setData] = useState(emptyDay());
+  const [loaded, setLoaded] = useState(false);
+  const [colorPickerFor, setColorPickerFor] = useState(null);
+  const debounced = useDebounced(data, 400);
+
+  // load on date change
+  useEffect(() => {
+    setLoaded(false);
+    loadDay(date).then(d => {
+      setData(d);
+      setLoaded(true);
+    });
+  }, [date]);
+
+  // save on debounced change
+  useEffect(() => {
+    if (loaded) saveDay(date, debounced);
+  }, [debounced, date, loaded]);
+
+  // ----- Task CRUD -----
+  const updateTask = (listKey, id, patch) => {
+    setData(d => ({
+      ...d,
+      [listKey]: d[listKey].map(t => t.id === id ? {...t, ...patch} : t)
+    }));
+  };
+  const addTask = (listKey) => {
+    setData(d => ({
+      ...d,
+      [listKey]: [...d[listKey], {id: 'x'+Date.now()+Math.random(), text:'', done:false, color:'drive', scheduled:false}]
+    }));
+  };
+  const deleteTask = (listKey, id) => {
+    setData(d => ({...d, [listKey]: d[listKey].filter(t => t.id !== id)}));
+  };
+
+  // ----- Drag & Drop from task to timeline -----
+  const dragRef = useRef(null);
+
+  const onTaskDragStart = (listKey, task) => (e) => {
+    dragRef.current = { type: 'newBlock', listKey, task };
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData('text/plain', task.text || 'Task');
+  };
+
+  // Block drag (move existing)
+  const onBlockDragStart = (block) => (e) => {
+    dragRef.current = { type: 'moveBlock', blockId: block.id };
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const onTimelineDrop = (e) => {
+    e.preventDefault();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const y = e.clientY - rect.top;
+    const startMin = Math.max(START_HOUR*60, Math.min(END_HOUR*60 - 15, yToMinutes(y)));
+    const drag = dragRef.current;
+    if (!drag) return;
+
+    if (drag.type === 'newBlock') {
+      const { listKey, task } = drag;
+      const newBlock = {
+        id: 'b'+Date.now()+Math.random(),
+        title: task.text || 'Aufgabe',
+        startMin,
+        durationMin: 30,
+        color: task.color,
+        sourceListKey: listKey,
+        sourceId: task.id,
+      };
+      setData(d => {
+        const updatedList = d[listKey].map(t => t.id === task.id ? {...t, scheduled: true} : t);
+        return {
+          ...d,
+          [listKey]: updatedList,
+          blocks: [...d.blocks, newBlock]
+        };
+      });
+    } else if (drag.type === 'moveBlock') {
+      setData(d => ({
+        ...d,
+        blocks: d.blocks.map(b => b.id === drag.blockId ? {...b, startMin} : b)
+      }));
+    }
+    dragRef.current = null;
+  };
+
+  const deleteBlock = (blockId) => {
+    setData(d => {
+      const block = d.blocks.find(b => b.id === blockId);
+      let newData = {...d, blocks: d.blocks.filter(b => b.id !== blockId)};
+      if (block && block.sourceListKey && block.sourceId) {
+        newData[block.sourceListKey] = newData[block.sourceListKey].map(t =>
+          t.id === block.sourceId ? {...t, scheduled: false} : t
+        );
+      }
+      return newData;
+    });
+  };
+
+  // ----- Resize -----
+  const resizingRef = useRef(null);
+  const onResizeStart = (block) => (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    resizingRef.current = { id: block.id, startY: e.clientY, startDur: block.durationMin };
+    document.addEventListener('mousemove', onResizeMove);
+    document.addEventListener('mouseup', onResizeEnd);
+  };
+  const onResizeMove = (e) => {
+    const r = resizingRef.current;
+    if (!r) return;
+    const deltaY = e.clientY - r.startY;
+    const deltaMin = Math.round((deltaY / HOUR_HEIGHT) * 60 / 15) * 15;
+    const newDur = Math.max(15, Math.min(8*60, r.startDur + deltaMin));
+    setData(d => ({
+      ...d,
+      blocks: d.blocks.map(b => b.id === r.id ? {...b, durationMin: newDur} : b)
+    }));
+  };
+  const onResizeEnd = () => {
+    resizingRef.current = null;
+    document.removeEventListener('mousemove', onResizeMove);
+    document.removeEventListener('mouseup', onResizeEnd);
+  };
+
+  // ----- Now line -----
+  const [nowMin, setNowMin] = useState(() => {
+    const n = new Date();
+    return n.getHours()*60 + n.getMinutes();
+  });
+  useEffect(() => {
+    const i = setInterval(() => {
+      const n = new Date();
+      setNowMin(n.getHours()*60 + n.getMinutes());
+    }, 60000);
+    return () => clearInterval(i);
+  }, []);
+  const showNow = date === todayKey() && nowMin >= START_HOUR*60 && nowMin <= END_HOUR*60;
+
+  // ----- Auto-suggest phase -----
+  useEffect(() => {
+    const h = new Date().getHours();
+    const suggestedPhase = (h >= 18 || h < 5) ? 'evening' : 'morning';
+    if (loaded && date === todayKey()) {
+      setData(d => d.phase ? d : {...d, phase: suggestedPhase});
+    }
+  }, [loaded, date]);
+
+  if (!loaded) return <div style={{padding:40, textAlign:'center', color:'#888'}}>Lade…</div>;
+
+  return (
+    <div className="app">
+      {/* TOP BAR */}
+      <div className="topbar">
+        <h1>GLIDE <span>Timebox</span></h1>
+        <div className="topbar-right">
+          <input
+            type="date"
+            className="date-input"
+            value={date}
+            onChange={e => setDate(e.target.value)}
+          />
+          <div className="phase-toggle">
+            <button
+              className={`phase-btn ${data.phase==='evening'?'active':''}`}
+              onClick={() => setData(d => ({...d, phase:'evening'}))}
+            >🌙 Abend</button>
+            <button
+              className={`phase-btn ${data.phase==='morning'?'active':''}`}
+              onClick={() => setData(d => ({...d, phase:'morning'}))}
+            >☀️ Morgen</button>
+          </div>
+          <button className="icon-btn" onClick={() => window.print()}>🖨 Print</button>
+          <button className="icon-btn" onClick={() => {
+            if (confirm('Tag wirklich zurücksetzen?')) setData(emptyDay());
+          }}>↺ Reset</button>
+        </div>
+      </div>
+
+      {/* PAPER */}
+      <div className="paper">
+        {/* HEADER */}
+        <div className="paper-header">
+          <div className="title-block">
+            <h2>Daily Timebox</h2>
+            <div className="subtitle">
+              {data.phase === 'evening' ? 'Abend-Planung für morgen' : 'Morgen-Feinschliff'}
+            </div>
+            <div className="glide-bar">
+              {COLOR_KEYS.map(k => (
+                <span key={k} className="glide-pill" style={{background: COLORS[k].bg}}>
+                  {COLORS[k].label}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="mit-block">
+            <div className="mit-label">Most Important Thing</div>
+            <input
+              className="mit-input"
+              type="text"
+              placeholder="Was ist heute der eine wichtige Hebel?"
+              value={data.mit}
+              onChange={e => setData(d => ({...d, mit: e.target.value}))}
+            />
+            <div style={{fontSize:10, color:'#999', marginTop:8, textTransform:'uppercase', letterSpacing:1.5}}>
+              {new Date(date+'T00:00').toLocaleDateString('de-DE', {weekday:'long', day:'numeric', month:'long', year:'numeric'})}
+            </div>
+          </div>
+        </div>
+
+        {/* LEFT */}
+        <div className="left-col">
+          <TaskSection
+            title="TOP TASKS"
+            hint="Was MUSS heute passieren?"
+            tasks={data.topTasks}
+            listKey="topTasks"
+            onUpdate={updateTask}
+            onAdd={addTask}
+            onDelete={deleteTask}
+            onDragStart={onTaskDragStart}
+            colorPickerFor={colorPickerFor}
+            setColorPickerFor={setColorPickerFor}
+          />
+          <TaskSection
+            title="SECONDARY TASKS"
+            hint="Wichtig, aber nicht kritisch"
+            tasks={data.secondary}
+            listKey="secondary"
+            onUpdate={updateTask}
+            onAdd={addTask}
+            onDelete={deleteTask}
+            onDragStart={onTaskDragStart}
+            colorPickerFor={colorPickerFor}
+            setColorPickerFor={setColorPickerFor}
+          />
+
+          <div>
+            <div className="section-title">TASK BRAIN DUMP</div>
+            <div className="section-hint">Alles raus aus dem Kopf</div>
+            <div className="task-list">
+              {data.brainDump.map(t => (
+                <TaskItem
+                  key={t.id}
+                  task={t}
+                  listKey="brainDump"
+                  onUpdate={updateTask}
+                  onDelete={deleteTask}
+                  onDragStart={onTaskDragStart}
+                  colorPickerFor={colorPickerFor}
+                  setColorPickerFor={setColorPickerFor}
+                />
+              ))}
+              <button className="add-task-btn" onClick={() => addTask('brainDump')}>+ Aufgabe</button>
+            </div>
+          </div>
+
+          <div className="glide-legend">
+            {COLOR_KEYS.map(k => (
+              <div key={k} className="glide-item" style={{background: COLORS[k].bg}}>
+                {COLORS[k].label}<br/>
+                <span style={{opacity:0.85, fontSize:8}}>{COLORS[k].desc}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* RIGHT - TIMELINE */}
+        <div className="right-col">
+          <div className="section-title" style={{marginBottom: 16}}>TAGESPLAN</div>
+          <div
+            className="timeline"
+            onDrop={onTimelineDrop}
+            onDragOver={(e) => { e.preventDefault(); }}
+          >
+            {HOURS.map((h, idx) => (
+              <React.Fragment key={h}>
+                <div className="hour-row" style={{height: HOUR_HEIGHT/2}}>
+                  <div className="hour-label">{String(h).padStart(2,'0')}:00</div>
+                </div>
+                <div className="hour-row half" style={{height: HOUR_HEIGHT/2}}>
+                  <div className="hour-label minor">:30</div>
+                </div>
+              </React.Fragment>
+            ))}
+
+            {/* Now line */}
+            {showNow && (
+              <div className="now-line" style={{top: minutesToY(nowMin)}}></div>
+            )}
+
+            {/* Blocks */}
+            {data.blocks.map(b => (
+              <div
+                key={b.id}
+                className="time-block"
+                draggable
+                onDragStart={onBlockDragStart(b)}
+                style={{
+                  top: minutesToY(b.startMin),
+                  height: (b.durationMin / 60) * HOUR_HEIGHT,
+                  background: COLORS[b.color]?.bg || COLORS.drive.bg,
+                }}
+              >
+                <button className="block-delete" onClick={(e) => { e.stopPropagation(); deleteBlock(b.id); }}>×</button>
+                <div className="block-time">
+                  {fmtTime(b.startMin)} – {fmtTime(b.startMin + b.durationMin)}
+                </div>
+                <div className="block-title">{b.title}</div>
+                <div className="resize-handle" onMouseDown={onResizeStart(b)}></div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{marginTop:16, fontSize:11, color:'#888', textAlign:'center'}}>
+            Tipp: Aufgaben links per Drag &amp; Drop in den Plan ziehen · Blöcke unten am Rand verlängern
+          </div>
+        </div>
+
+        {/* REFLECTION */}
+        <div className="reflection">
+          <div className="reflect-box">
+            <h3>✓ Was lief gut?</h3>
+            <textarea
+              value={data.reflect.good}
+              onChange={e => setData(d => ({...d, reflect: {...d.reflect, good: e.target.value}}))}
+              placeholder="Wins, Fortschritte, gute Momente…"
+            />
+          </div>
+          <div className="reflect-box">
+            <h3>→ Was nehme ich mit?</h3>
+            <textarea
+              value={data.reflect.tomorrow}
+              onChange={e => setData(d => ({...d, reflect: {...d.reflect, tomorrow: e.target.value}}))}
+              placeholder="Learning, Anpassung, Idee…"
+            />
+          </div>
+          <div className="reflect-box">
+            <h3>★ Top 3 für morgen</h3>
+            <textarea
+              value={data.reflect.top3}
+              onChange={e => setData(d => ({...d, reflect: {...d.reflect, top3: e.target.value}}))}
+              placeholder="1. … &#10;2. … &#10;3. …"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="footer-note">
+        GLIDE · Give · Love · Inner Peace · Drive · Earn
+      </div>
+    </div>
+  );
+}
+
+function TaskSection({ title, hint, tasks, listKey, onUpdate, onAdd, onDelete, onDragStart, colorPickerFor, setColorPickerFor }) {
+  return (
+    <div>
+      <div className="section-title">{title}</div>
+      <div className="section-hint">{hint}</div>
+      <div className="task-list">
+        {tasks.map(t => (
+          <TaskItem
+            key={t.id}
+            task={t}
+            listKey={listKey}
+            onUpdate={onUpdate}
+            onDelete={onDelete}
+            onDragStart={onDragStart}
+            colorPickerFor={colorPickerFor}
+            setColorPickerFor={setColorPickerFor}
+          />
+        ))}
+        <button className="add-task-btn" onClick={() => onAdd(listKey)}>+ Aufgabe</button>
+      </div>
+    </div>
+  );
+}
+
+function TaskItem({ task, listKey, onUpdate, onDelete, onDragStart, colorPickerFor, setColorPickerFor }) {
+  const pickerKey = `${listKey}:${task.id}`;
+  const showPicker = colorPickerFor === pickerKey;
+  return (
+    <div
+      className={`task-item ${task.scheduled ? 'scheduled' : ''}`}
+      draggable={!!task.text}
+      onDragStart={onDragStart(listKey, task)}
+      style={{position:'relative'}}
+    >
+      <div
+        className={`task-checkbox ${task.done ? 'checked' : ''}`}
+        onClick={() => onUpdate(listKey, task.id, {done: !task.done})}
+      >
+        {task.done && '✓'}
+      </div>
+      <div
+        className="task-color"
+        style={{background: COLORS[task.color]?.bg || COLORS.drive.bg, cursor:'pointer'}}
+        onClick={() => setColorPickerFor(showPicker ? null : pickerKey)}
+        title="Farbe ändern (GLIDE-Kategorie)"
+      ></div>
+      <input
+        className="task-text"
+        type="text"
+        placeholder="Aufgabe…"
+        value={task.text}
+        onChange={e => onUpdate(listKey, task.id, {text: e.target.value})}
+      />
+      <button className="task-delete" onClick={() => onDelete(listKey, task.id)}>×</button>
+      {showPicker && (
+        <div className="color-picker-pop" style={{top: 28, left: 24}}>
+          {COLOR_KEYS.map(k => (
+            <div
+              key={k}
+              className="color-dot"
+              style={{background: COLORS[k].bg}}
+              title={COLORS[k].label}
+              onClick={() => { onUpdate(listKey, task.id, {color: k}); setColorPickerFor(null); }}
+            ></div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
